@@ -2,16 +2,128 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>HugoChat</title>
-<link rel="stylesheet" href="style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="MtneChat - Application de chat en temps réel, légère et auto-hébergée.">
+<meta name="keywords" content="chat, temps réel, websocket, messagerie">
+<meta name="author" content="Hugo">
+<meta property="og:title" content="MtneChat">
+<meta property="og:description" content="Application de chat en temps réel, légère et auto-hébergée.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#6c5ce7">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+<title>MtneChat</title>
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body>
-<div id="chat">
-  <div id="messages"></div>
-  <input id="user" placeholder="Pseudo">
-  <input id="text" placeholder="Message">
-  <button id="send">Envoyer</button>
-</div>
-<script src="script.js"></script>
+  <div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <h1><i class="fas fa-comments"></i> <span class="server-name">MtneChat</span></h1>
+      </div>
+      <div class="sidebar-info">
+        <div class="online-count">
+          <i class="fas fa-circle online-dot"></i>
+          <span id="onlineCount">0</span> <span data-i18n="chat.onlineCount">en ligne</span>
+        </div>
+      </div>
+      <div class="sidebar-nav">
+        <button class="nav-btn active" id="navChat"><i class="fas fa-message"></i> <span data-i18n="sidebar.chat">Salon général</span></button>
+        <button class="nav-btn" id="navSettings"><i class="fas fa-gear"></i> <span data-i18n="sidebar.settings">Paramètres</span></button>
+        <button class="nav-btn" id="navCredits"><i class="fas fa-info-circle"></i> <span data-i18n="sidebar.credits">Crédits</span></button>
+      </div>
+      <div class="sidebar-footer">
+        <div class="current-user">
+          <i class="fas fa-user"></i> <span id="displayUsername">—</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main-content">
+      <!-- Username Modal -->
+      <div class="username-modal" id="usernameModal">
+        <div class="username-modal-box">
+          <i class="fas fa-user-pen modal-icon"></i>
+          <h3 data-i18n="username.title">Choisis ton pseudo</h3>
+          <p data-i18n="username.description">Entre un pseudo pour rejoindre le chat.</p>
+          <input type="text" id="usernameInput" data-i18n-placeholder="username.placeholder" placeholder="Ton pseudo..." maxlength="20" autofocus>
+          <button id="usernameBtn"><i class="fas fa-right-to-bracket"></i> <span data-i18n="username.button">Rejoindre</span></button>
+          <p class="username-error" id="usernameError"></p>
+        </div>
+      </div>
+
+      <!-- Chat Tab -->
+      <section class="tab-content" id="tab-chat" style="display:none;">
+        <div class="chat-header">
+          <button class="menu-toggle" id="menuToggle"><i class="fas fa-bars"></i></button>
+          <h2 data-i18n="chat.title">Salon général</h2>
+          <div class="connection-status" id="connectionStatus">
+            <i class="fas fa-circle"></i> <span data-i18n="chat.connected">Connecté</span>
+          </div>
+        </div>
+        <div class="chat-messages" id="messages"></div>
+        <div class="chat-input">
+          <div class="message-input-wrapper">
+            <input type="text" id="text" data-i18n-placeholder="chat.placeholder" placeholder="Écris un message..." maxlength="500">
+            <button id="send"><i class="fas fa-paper-plane"></i></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section class="tab-content" id="tab-settings" style="display:none;">
+        <div class="chat-header">
+          <button class="menu-toggle" id="menuToggle2"><i class="fas fa-bars"></i></button>
+          <h2><i class="fas fa-gear"></i> <span data-i18n="settings.title">Paramètres</span></h2>
+        </div>
+        <div class="settings-panel">
+          <div class="settings-card">
+            <div class="settings-card-header">
+              <h3><i class="fas fa-user-pen"></i> <span data-i18n="settings.changeNameTitle">Changer de pseudo</span></h3>
+            </div>
+            <div class="settings-card-body">
+              <p class="settings-desc"><span data-i18n="settings.currentName">Ton pseudo actuel :</span> <strong id="settingsCurrentName">—</strong></p>
+              <div class="settings-input-row">
+                <input type="text" id="newUsernameInput" data-i18n-placeholder="settings.newNamePlaceholder" placeholder="Nouveau pseudo..." maxlength="20">
+                <button id="changeUsernameBtn" class="btn-primary"><i class="fas fa-check"></i> <span data-i18n="settings.changeButton">Changer</span></button>
+              </div>
+              <p class="settings-success" id="changeNameSuccess"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Credits Tab -->
+      <section class="tab-content" id="tab-credits" style="display:none;">
+        <div class="chat-header">
+          <button class="menu-toggle" id="menuToggle3"><i class="fas fa-bars"></i></button>
+          <h2><i class="fas fa-info-circle"></i> <span data-i18n="credits.title">Crédits</span></h2>
+        </div>
+        <div class="credits-panel">
+          <div class="credits-box">
+            <div class="credits-logo"><i class="fas fa-comments"></i></div>
+            <h2 class="server-name">MtneChat</h2>
+            <p class="credits-version">v<span class="server-version">2.2.0</span></p>
+            <div class="credits-separator"></div>
+            <p class="credits-text"><span data-i18n="credits.description">Application de chat en temps réel créée par</span> <strong data-i18n="credits.author">Hugo</strong>.</p>
+            <div class="credits-techs">
+              <span class="tech-badge"><i class="fab fa-node-js"></i> Node.js</span>
+              <span class="tech-badge"><i class="fas fa-plug"></i> WebSocket</span>
+              <span class="tech-badge"><i class="fab fa-js"></i> JavaScript</span>
+              <span class="tech-badge"><i class="fas fa-server"></i> Express</span>
+            </div>
+            <div class="credits-separator"></div>
+            <p class="credits-footer" data-i18n="credits.thanks">Merci d'utiliser MtneChat ❤️</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+<script src="/i18n.js?v=4"></script>
+<script src="script.js?v=4"></script>
 </body>
 </html>

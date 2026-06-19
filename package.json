@@ -1,13 +1,23 @@
 {
-  "name": "hugochat",
-  "version": "1.0.0",
-  "description": "Serveur chat HugoChat",
-  "main": "server.js",
+  "name": "mtnechat",
+  "version": "2.0.0",
+  "description": "MtneChat - Serveur de chat",
+  "main": "launcher.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node launcher.js",
+    "build": "pkg launcher.js --targets node18-win-x64 --output MtneChat.exe --public"
+  },
+  "pkg": {
+    "scripts": [
+      "server.js"
+    ]
   },
   "dependencies": {
     "express": "^4.18.2",
+    "helmet": "^8.2.0",
     "ws": "^8.13.0"
+  },
+  "devDependencies": {
+    "pkg": "^5.8.1"
   }
 }

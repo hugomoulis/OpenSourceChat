@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>MtneChat - API Documentation</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #0f0f23;
+  --bg-card: #1a1a2e;
+  --bg-code: #0d1117;
+  --border: rgba(255,255,255,0.08);
+  --text: #e0e0e0;
+  --muted: #8b8ba7;
+  --accent: #00d2d3;
+  --primary: #6c5ce7;
+  --success: #51cf66;
+  --danger: #ff6b6b;
+  --warning: #ffa500;
+  --get: #51cf66;
+  --post: #ffa500;
+}
+body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+.docs-container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+.docs-header { text-align: center; margin-bottom: 40px; }
+.docs-header h1 { font-size: 2rem; color: var(--accent); margin-bottom: 8px; }
+.docs-header p { color: var(--muted); }
+.docs-header .back-link { display: inline-block; margin-top: 15px; color: var(--primary); text-decoration: none; font-size: 0.9rem; }
+.docs-header .back-link:hover { text-decoration: underline; }
+
+.docs-section { margin-bottom: 40px; }
+.docs-section h2 { font-size: 1.3rem; color: var(--accent); margin-bottom: 15px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.docs-section h3 { font-size: 1rem; color: var(--text); margin: 20px 0 10px; }
+
+.endpoint { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 15px; overflow: hidden; }
+.endpoint-header { padding: 12px 18px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); }
+.method { padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+.method.get { background: rgba(81,207,102,0.15); color: var(--get); }
+.method.post { background: rgba(255,165,0,0.15); color: var(--post); }
+.endpoint-path { font-family: monospace; font-size: 0.9rem; color: var(--text); }
+.endpoint-desc { padding: 12px 18px; color: var(--muted); font-size: 0.85rem; }
+.endpoint-body { padding: 0 18px 15px; }
+.endpoint-body p { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+.endpoint-body code { background: var(--bg-code); padding: 2px 6px; border-radius: 3px; font-size: 0.8rem; color: var(--accent); }
+
+pre { background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px; padding: 14px; font-size: 0.8rem; overflow-x: auto; margin: 8px 0; color: var(--muted); }
+
+.ws-msg { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; padding: 14px 18px; }
+.ws-msg .ws-type { font-family: monospace; color: var(--primary); font-weight: 600; font-size: 0.9rem; }
+.ws-msg .ws-dir { font-size: 0.75rem; color: var(--muted); margin-left: 8px; }
+.ws-msg .ws-desc { font-size: 0.85rem; color: var(--muted); margin-top: 5px; }
+
+.config-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.config-table th { text-align: left; padding: 10px 12px; background: rgba(0,0,0,0.3); color: var(--accent); border-bottom: 1px solid var(--border); }
+.config-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.config-table td:first-child { font-family: monospace; color: var(--primary); white-space: nowrap; }
+.config-table td:nth-child(2) { color: var(--warning); font-family: monospace; }
+.config-table td:last-child { color: var(--muted); }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; }
+.badge-auth { background: rgba(255,107,107,0.15); color: var(--danger); }
+</style>
+</head>
+<body>
+<div class="docs-container">
+  <div class="docs-header">
+    <h1><i class="fas fa-book"></i> <span class="server-name">MtneChat</span> — API Documentation</h1>
+    <p>Full REST API and WebSocket protocol reference</p>
+    <a href="/admin" class="back-link"><i class="fas fa-arrow-left"></i> Back to admin panel</a>
+  </div>
+
+  <!-- Config -->
+  <div class="docs-section">
+    <h2><i class="fas fa-gear"></i> Configuration (server.js)</h2>
+    <p style="color:var(--muted);margin-bottom:15px;font-size:0.9rem;">All values are editable in the <code>CONFIG</code> block at the top of <code>server.js</code>.</p>
+    <table class="config-table">
+      <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+      <tr><td>PORT</td><td>3000</td><td>HTTP/WS server port</td></tr>
+      <tr><td>ADMIN_PASSWORD</td><td>"admin123"</td><td>Admin panel password</td></tr>
+      <tr><td>MAX_HISTORY</td><td>50</td><td>Max messages kept in memory</td></tr>
+      <tr><td>MAX_MESSAGE_LENGTH</td><td>500</td><td>Max message length (characters)</td></tr>
+      <tr><td>RATE_LIMIT_MS</td><td>1000</td><td>Min delay between 2 messages (ms)</td></tr>
+      <tr><td>MIN_USERNAME_LENGTH</td><td>2</td><td>Min username length</td></tr>
+      <tr><td>MAX_USERNAME_LENGTH</td><td>20</td><td>Max username length</td></tr>
+      <tr><td>KICK_DURATION_MS</td><td>15000</td><td>Kick duration (ms)</td></tr>
+      <tr><td>ADMIN_MAX_ATTEMPTS</td><td>5</td><td>Login attempts before lockout</td></tr>
+      <tr><td>ADMIN_BLOCK_DURATION_MS</td><td>300000</td><td>Lockout duration (ms)</td></tr>
+      <tr><td>SERVER_NAME</td><td>"MtneChat"</td><td>Display name (used everywhere in UI)</td></tr>
+      <tr><td>VERSION</td><td>"2.2.0"</td><td>Server version</td></tr>
+      <tr><td>LANG</td><td>"fr"</td><td>Language: "fr" or "en"</td></tr>
+    </table>
+  </div>
+
+  <!-- REST API -->
+  <div class="docs-section">
+    <h2><i class="fas fa-plug"></i> REST API</h2>
+
+    <h3>Public</h3>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/config</span></div>
+      <div class="endpoint-desc">Returns the public server configuration (limits, name, version, language).</div>
+      <div class="endpoint-body">
+<pre>{
+  "serverName": "MtneChat",
+  "version": "2.2.0",
+  "lang": "fr",
+  "maxMessageLength": 500,
+  "minUsernameLength": 2,
+  "maxUsernameLength": 20,
+  "rateLimitMs": 1000
+}</pre>
+      </div>
+    </div>
+
+    <h3>Admin <span class="badge badge-auth"><i class="fas fa-lock"></i> Auth required</span></h3>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/login</span></div>
+      <div class="endpoint-desc">Authenticate as admin. Returns a session token. Rate-limited (5 attempts, 5min lockout).</div>
+      <div class="endpoint-body">
+        <p><strong>Body:</strong> <code>{ "password": "string" }</code></p>
+        <p><strong>Response:</strong> <code>{ "success": true, "token": "hex..." }</code> or <code>401</code> / <code>429</code></p>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/admin/clients</span></div>
+      <div class="endpoint-desc">List connected users (only registered ones with a username).</div>
+      <div class="endpoint-body">
+<pre>[{ "id": 1, "ip": "192.168.1.10", "username": "Hugo" }]</pre>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/kick</span></div>
+      <div class="endpoint-desc">Kick a user by ID. Disconnected for the configured duration.</div>
+      <div class="endpoint-body">
+        <p><strong>Body:</strong> <code>{ "id": number }</code></p>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/kick-user</span></div>
+      <div class="endpoint-desc">Kick a user by username.</div>
+      <div class="endpoint-body">
+        <p><strong>Body:</strong> <code>{ "username": "string" }</code></p>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/ban</span></div>
+      <div class="endpoint-desc">Permanently ban an IP address.</div>
+      <div class="endpoint-body">
+        <p><strong>Body:</strong> <code>{ "ip": "string" }</code></p>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/ban-user</span></div>
+      <div class="endpoint-desc">Ban a user by username (finds and bans their IP).</div>
+      <div class="endpoint-body">
+        <p><strong>Body:</strong> <code>{ "username": "string" }</code></p>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/unban</span></div>
+      <div class="endpoint-desc">Remove an IP from the ban list.</div>
+      <div class="endpoint-body">
+        <p><strong>Body:</strong> <code>{ "ip": "string" }</code></p>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/admin/bans</span></div>
+      <div class="endpoint-desc">List all banned IPs.</div>
+      <div class="endpoint-body">
+<pre>["192.168.1.50", "10.0.0.5"]</pre>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/warn</span></div>
+      <div class="endpoint-desc">Send a warning popup to a connected user.</div>
+      <div class="endpoint-body">
+        <p><strong>Body:</strong> <code>{ "username": "string", "message": "string" }</code></p>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/lock</span></div>
+      <div class="endpoint-desc">Lock the chat. No one can send messages. Broadcasts to all clients.</div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/unlock</span></div>
+      <div class="endpoint-desc">Unlock the chat. Broadcasts to all clients.</div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/admin/lock-status</span></div>
+      <div class="endpoint-desc">Returns current lock state.</div>
+      <div class="endpoint-body">
+<pre>{ "locked": false }</pre>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/clear-chat</span></div>
+      <div class="endpoint-desc">Clear entire chat history. All connected clients see messages disappear.</div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/admin/messages</span></div>
+      <div class="endpoint-desc">Returns all messages in history.</div>
+      <div class="endpoint-body">
+<pre>[{ "type": "message", "id": 1, "user": "Hugo", "text": "Hello", "time": "2025-...", "ip": "..." }]</pre>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/delete-message</span></div>
+      <div class="endpoint-desc">Delete a specific message. Disappears from all clients. Author is notified.</div>
+      <div class="endpoint-body">
+        <p><strong>Body:</strong> <code>{ "id": number }</code></p>
+      </div>
+    </div>
+
+    <div class="endpoint">
+      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/clear-logs</span></div>
+      <div class="endpoint-desc">Clear the logs.txt file (server logs, not chat).</div>
+    </div>
+  </div>
+
+  <!-- WebSocket -->
+  <div class="docs-section">
+    <h2><i class="fas fa-bolt"></i> WebSocket Protocol</h2>
+    <p style="color:var(--muted);margin-bottom:15px;font-size:0.9rem;">Connection: <code>ws://localhost:3000</code> — All messages are JSON.</p>
+
+    <h3>Client → Server</h3>
+
+    <div class="ws-msg">
+      <span class="ws-type">setUsername</span><span class="ws-dir">→ Server</span>
+      <div class="ws-desc">Register the user. <strong>Required</strong> before sending messages. Also used for username changes.</div>
+<pre>{ "type": "setUsername", "user": "Hugo" }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">message</span><span class="ws-dir">→ Server</span>
+      <div class="ws-desc">Send a chat message. Ignored if not registered or chat is locked.</div>
+<pre>{ "type": "message", "user": "Hugo", "text": "Hello!" }</pre>
+    </div>
+
+    <h3>Server → Client</h3>
+
+    <div class="ws-msg">
+      <span class="ws-type">message</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">New chat message (broadcast to all).</div>
+<pre>{ "type": "message", "id": 42, "user": "Hugo", "text": "Hello!", "time": "2025-01-01T12:00:00Z" }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">history</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">Message history, sent once on registration.</div>
+<pre>{ "type": "history", "messages": [...] }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">clientCount</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">Unique connected user count (broadcast on every change).</div>
+<pre>{ "type": "clientCount", "count": 3 }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">chatLocked</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">Broadcast when admin locks or unlocks the chat.</div>
+<pre>{ "type": "chatLocked", "locked": true }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">chatCleared</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">Broadcast when admin clears the chat. Client should remove all displayed messages.</div>
+<pre>{ "type": "chatCleared" }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">messageDeleted</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">A message was deleted by admin. Client should remove it. Author is notified.</div>
+<pre>{ "type": "messageDeleted", "id": 42, "user": "Hugo" }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">banned</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">User is banned. Connection closed immediately after.</div>
+<pre>{ "type": "banned", "message": "You have been banned from this server." }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">kicked</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">User is temporarily kicked.</div>
+<pre>{ "type": "kicked", "message": "You have been kicked. Reconnecting in 15 seconds..." }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">adminAlert</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">Admin warning/popup sent to a specific user.</div>
+<pre>{ "type": "adminAlert", "message": "Please follow the rules." }</pre>
+    </div>
+
+    <div class="ws-msg">
+      <span class="ws-type">system</span><span class="ws-dir">← Server</span>
+      <div class="ws-desc">System message (e.g. trying to send while chat is locked).</div>
+<pre>{ "type": "system", "message": "Chat is locked by an administrator." }</pre>
+    </div>
+  </div>
+
+  <!-- Pages -->
+  <div class="docs-section">
+    <h2><i class="fas fa-globe"></i> Pages</h2>
+    <table class="config-table">
+      <tr><th>URL</th><th>Description</th><th>Access</th></tr>
+      <tr><td>/</td><td>Main chat</td><td>Public</td></tr>
+      <tr><td>/admin</td><td>Admin panel</td><td>Password</td></tr>
+      <tr><td>/admin/docs</td><td>This documentation</td><td>Public</td></tr>
+    </table>
+  </div>
+
+  <!-- Files -->
+  <div class="docs-section">
+    <h2><i class="fas fa-folder"></i> Auto-generated Files</h2>
+    <table class="config-table">
+      <tr><th>File</th><th>Description</th></tr>
+      <tr><td>history.json</td><td>Message history (persists across restarts)</td></tr>
+      <tr><td>logs.txt</td><td>All sent messages log</td></tr>
+      <tr><td>connections.txt</td><td>Connection/disconnection log</td></tr>
+      <tr><td>bans.txt</td><td>Banned IPs list</td></tr>
+    </table>
+  </div>
+
+</div>
+<script>
+fetch('/api/config').then(r => r.json()).then(c => {
+  document.querySelectorAll('.server-name').forEach(el => el.textContent = c.serverName);
+  document.title = c.serverName + ' — API Documentation';
+}).catch(() => {});
+</script>
+</body>
+</html>
