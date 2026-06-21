@@ -707,6 +707,8 @@ body {
     bottom: 0;
     z-index: 1000;
     transform: translateX(-100%);
+    width: 260px;
+    transition: transform 0.3s ease;
   }
 
   .sidebar.open {
@@ -715,6 +717,120 @@ body {
 
   .menu-toggle {
     display: block;
+  }
+
+  /* Overlay when sidebar open */
+  .sidebar.open::after {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 260px;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: -1;
+  }
+
+  /* Chat messages full width */
+  .msg {
+    max-width: 90%;
+  }
+
+  /* Chat input stack */
+  .chat-input {
+    padding: 10px 12px;
+  }
+
+  .message-input-wrapper input {
+    font-size: 16px; /* Prevents iOS zoom */
+  }
+
+  /* Username modal */
+  .username-modal-box {
+    margin: 15px;
+    padding: 25px;
+  }
+
+  /* Admin login */
+  .admin-login-box {
+    margin: 15px;
+    padding: 25px;
+  }
+
+  /* Admin panel */
+  .admin-panel {
+    padding: 12px;
+  }
+
+  .admin-card-body {
+    padding: 12px;
+  }
+
+  /* Client items stack actions */
+  .client-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .client-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  /* Message admin items stack */
+  .message-admin-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .message-admin-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  /* Ban items */
+  .ban-input-row {
+    flex-direction: column;
+  }
+
+  .ban-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .ban-item .btn-unban {
+    align-self: flex-end;
+  }
+
+  /* Actions grid */
+  .admin-actions-grid {
+    flex-direction: column;
+  }
+
+  /* Settings */
+  .settings-input-row {
+    flex-direction: column;
+  }
+
+  .settings-panel {
+    padding: 12px;
+  }
+
+  /* Credits */
+  .credits-box {
+    padding: 25px;
+  }
+
+  .credits-panel {
+    padding: 12px;
+  }
+
+  /* Header */
+  .chat-header h2 {
+    font-size: 0.95rem;
   }
 }
 
@@ -1062,4 +1178,72 @@ body {
 .btn-msg-action.delete:hover {
   border-color: var(--danger);
   color: var(--danger);
+}
+
+
+/* Copyable IP */
+.copyable {
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.copyable:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.copyable:active {
+  color: var(--success);
+}
+
+/* Client fingerprint */
+.client-fp {
+  font-size: 0.65rem;
+  color: var(--primary);
+  font-family: monospace;
+  opacity: 0.7;
+}
+
+
+/* Ban type badges */
+.ban-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ban-username {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ban-details {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ban-badge {
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(255, 107, 107, 0.15);
+  color: var(--danger);
+  font-family: monospace;
+}
+
+.ban-badge.fp {
+  background: rgba(108, 92, 231, 0.15);
+  color: var(--primary);
+}
+
+.ban-date {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.ban-value {
+  font-size: 0.85rem;
+  font-family: monospace;
 }

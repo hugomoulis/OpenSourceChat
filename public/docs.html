@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>MtneChat - API Documentation</title>
+<title>OpenChat - API Documentation</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -67,9 +67,13 @@ pre { background: var(--bg-code); border: 1px solid var(--border); border-radius
 <body>
 <div class="docs-container">
   <div class="docs-header">
-    <h1><i class="fas fa-book"></i> <span class="server-name">MtneChat</span> — API Documentation</h1>
-    <p>Full REST API and WebSocket protocol reference</p>
-    <a href="/admin" class="back-link"><i class="fas fa-arrow-left"></i> Back to admin panel</a>
+    <h1><i class="fas fa-book"></i> <span class="server-name">OpenChat</span> — <span id="docsTitle">API Documentation</span></h1>
+    <p id="docsSubtitle">Full REST API and WebSocket protocol reference</p>
+    <div style="margin-top:15px;display:flex;gap:8px;justify-content:center;">
+      <a href="/admin" class="back-link"><i class="fas fa-arrow-left"></i> <span id="backText">Back to admin panel</span></a>
+      <button onclick="setDocsLang('en')" id="btnEn" style="padding:4px 12px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:0.8rem;">EN</button>
+      <button onclick="setDocsLang('fr')" id="btnFr" style="padding:4px 12px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:0.8rem;">FR</button>
+    </div>
   </div>
 
   <!-- Config -->
@@ -88,7 +92,7 @@ pre { background: var(--bg-code); border: 1px solid var(--border); border-radius
       <tr><td>KICK_DURATION_MS</td><td>15000</td><td>Kick duration (ms)</td></tr>
       <tr><td>ADMIN_MAX_ATTEMPTS</td><td>5</td><td>Login attempts before lockout</td></tr>
       <tr><td>ADMIN_BLOCK_DURATION_MS</td><td>300000</td><td>Lockout duration (ms)</td></tr>
-      <tr><td>SERVER_NAME</td><td>"MtneChat"</td><td>Display name (used everywhere in UI)</td></tr>
+      <tr><td>SERVER_NAME</td><td>"OpenChat"</td><td>Display name (used everywhere in UI)</td></tr>
       <tr><td>VERSION</td><td>"2.2.0"</td><td>Server version</td></tr>
       <tr><td>LANG</td><td>"fr"</td><td>Language: "fr" or "en"</td></tr>
     </table>
@@ -105,7 +109,7 @@ pre { background: var(--bg-code); border: 1px solid var(--border); border-radius
       <div class="endpoint-desc">Returns the public server configuration (limits, name, version, language).</div>
       <div class="endpoint-body">
 <pre>{
-  "serverName": "MtneChat",
+  "serverName": "OpenChat",
   "version": "2.2.0",
   "lang": "fr",
   "maxMessageLength": 500,
@@ -343,9 +347,40 @@ pre { background: var(--bg-code); border: 1px solid var(--border); border-radius
 
 </div>
 <script>
+const docsI18n = {
+  en: {
+    title: 'API Documentation',
+    subtitle: 'Full REST API and WebSocket protocol reference',
+    back: 'Back to admin panel',
+  },
+  fr: {
+    title: 'Documentation API',
+    subtitle: "Référence complète de l'API REST et du protocole WebSocket",
+    back: "Retour au panneau admin",
+  }
+};
+
+let docsLang = 'en';
+
+function setDocsLang(lang) {
+  docsLang = lang;
+  const t = docsI18n[lang] || docsI18n.en;
+  document.getElementById('docsTitle').textContent = t.title;
+  document.getElementById('docsSubtitle').textContent = t.subtitle;
+  document.getElementById('backText').textContent = t.back;
+  document.getElementById('btnEn').style.background = lang === 'en' ? 'var(--primary)' : 'transparent';
+  document.getElementById('btnEn').style.color = lang === 'en' ? 'white' : 'var(--text)';
+  document.getElementById('btnFr').style.background = lang === 'fr' ? 'var(--primary)' : 'transparent';
+  document.getElementById('btnFr').style.color = lang === 'fr' ? 'white' : 'var(--text)';
+  localStorage.setItem('docs_lang', lang);
+}
+
+// Load config and set initial lang
 fetch('/api/config').then(r => r.json()).then(c => {
   document.querySelectorAll('.server-name').forEach(el => el.textContent = c.serverName);
   document.title = c.serverName + ' — API Documentation';
+  const savedLang = localStorage.getItem('docs_lang') || c.lang || 'en';
+  setDocsLang(savedLang);
 }).catch(() => {});
 </script>
 </body>

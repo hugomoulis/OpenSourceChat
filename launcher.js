@@ -66,15 +66,21 @@ function banner() {
   console.log('');
 }
 
+// Get port from config
+function getPort() {
+  try {
+    const configPath = require.resolve('./config.js');
+    delete require.cache[configPath];
+    return require('./config.js').PORT || 80;
+  } catch { return 80; }
+}
+
 // Garder une référence au serveur pour pouvoir le fermer
 let serverInstance = null;
 
 function startServer() {
-  // Vider le cache du module server.js pour recharger les modifications
   const serverPath = require.resolve('./server.js');
   delete require.cache[serverPath];
-
-  // Charger le serveur — il exporte le server HTTP
   serverInstance = require('./server.js');
 }
 
@@ -82,7 +88,6 @@ function stopServer() {
   return new Promise((resolve) => {
     if (serverInstance && serverInstance.close) {
       serverInstance.close(() => resolve());
-      // Forcer la fermeture après 2s si ça traîne
       setTimeout(resolve, 2000);
     } else {
       resolve();
@@ -95,13 +100,14 @@ async function main() {
     banner();
     log(colors.yellow, '[INIT]', 'Starting server...');
 
-    await killPort(3000);
+    const port = getPort();
+    await killPort(port);
     startServer();
 
     // Poll connected clients
     let lastDisplay = '';
     let pollInterval = setInterval(() => {
-      http.get('http://localhost:3000/api/admin/clients', res => {
+      http.get(`http://localhost:${port}/api/admin/clients`, res => {
         let data = '';
         res.on('data', chunk => data += chunk);
         res.on('end', () => {
@@ -144,11 +150,11 @@ async function main() {
         log(colors.yellow, '[RELOAD]', 'Restarting...');
         banner();
         log(colors.yellow, '[RELOAD]', 'Starting server...');
-        await killPort(3000);
+        await killPort(getPort());
         startServer();
         lastDisplay = '';
         pollInterval = setInterval(() => {
-          http.get('http://localhost:3000/api/admin/clients', res => {
+          http.get(`http://localhost:${port}/api/admin/clients`, res => {
             let data = '';
             res.on('data', chunk => data += chunk);
             res.on('end', () => {

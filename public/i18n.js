@@ -51,7 +51,7 @@ const LANGS = {
       title: 'Crédits',
       description: 'Application de chat en temps réel créée par',
       author: 'Hugo',
-      thanks: "Merci d'utiliser MtneChat ❤️",
+      thanks: "Merci d'utiliser OpenChat ❤️",
     },
     sidebar: {
       chat: 'Salon général',
@@ -150,7 +150,7 @@ const LANGS = {
       title: 'Credits',
       description: 'Real-time chat application created by',
       author: 'Hugo',
-      thanks: 'Thanks for using MtneChat ❤️',
+      thanks: 'Thanks for using OpenChat ❤️',
     },
     sidebar: {
       chat: 'General',
@@ -210,6 +210,7 @@ const LANGS = {
 let I18N = LANGS.fr; // Default fallback
 
 // Load language from server config
+let langLoaded = false;
 async function loadLang() {
   try {
     const res = await fetch('/api/config');
@@ -218,6 +219,7 @@ async function loadLang() {
       I18N = LANGS[config.lang];
     }
   } catch {}
+  langLoaded = true;
   applyI18n();
 }
 
@@ -225,27 +227,28 @@ async function loadLang() {
 function applyI18n() {
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const val = t(el.getAttribute('data-i18n'));
-    if (val) el.textContent = val;
+    if (val && val !== el.getAttribute('data-i18n')) el.textContent = val;
   });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
     const val = t(el.getAttribute('data-i18n-placeholder'));
-    if (val) el.placeholder = val;
+    if (val && val !== el.getAttribute('data-i18n-placeholder')) el.placeholder = val;
   });
   document.querySelectorAll('[data-i18n-title]').forEach(el => {
     const val = t(el.getAttribute('data-i18n-title'));
-    if (val) el.title = val;
+    if (val && val !== el.getAttribute('data-i18n-title')) el.title = val;
   });
 }
 
 // Get translation by key path
 function t(key) {
+  if (!key) return '';
   const keys = key.split('.');
   let value = I18N;
   for (const k of keys) {
     if (value && value[k] !== undefined) value = value[k];
     else return key;
   }
-  return value;
+  return value || key;
 }
 
 // Load on page init

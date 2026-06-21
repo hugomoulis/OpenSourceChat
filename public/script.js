@@ -17,7 +17,7 @@ const usernameBtn = document.getElementById('usernameBtn');
 const usernameError = document.getElementById('usernameError');
 
 // Vérifier si un pseudo est déjà stocké
-const savedUsername = localStorage.getItem('mtnechat_username');
+const savedUsername = localStorage.getItem('openchat_username');
 if (savedUsername) {
   username = savedUsername;
   displayUsername.textContent = username;
@@ -41,7 +41,7 @@ function submitUsername() {
     return;
   }
   username = val;
-  localStorage.setItem('mtnechat_username', username);
+  localStorage.setItem('openchat_username', username);
   displayUsername.textContent = username;
   document.getElementById('settingsCurrentName').textContent = username;
   usernameModal.style.display = 'none';
@@ -88,7 +88,7 @@ function changeUsername() {
     return;
   }
   username = val;
-  localStorage.setItem('mtnechat_username', username);
+  localStorage.setItem('openchat_username', username);
   displayUsername.textContent = username;
   document.getElementById('settingsCurrentName').textContent = username;
   document.getElementById('newUsernameInput').value = '';
@@ -114,7 +114,13 @@ function connect() {
     addSystemMsg(t('chat.connectedMsg'));
     connectionStatus.innerHTML = '<i class="fas fa-circle"></i> ' + t('chat.connected');
     connectionStatus.classList.remove('disconnected');
-    ws.send(JSON.stringify({ type: 'setUsername', user: username }));
+    // Generate or get persistent fingerprint
+    let fingerprint = localStorage.getItem('openchat_fp');
+    if (!fingerprint) {
+      fingerprint = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2) + Date.now().toString(36);
+      localStorage.setItem('openchat_fp', fingerprint);
+    }
+    ws.send(JSON.stringify({ type: 'setUsername', user: username, fingerprint }));
   };
   ws.onmessage = e => {
     try {
@@ -133,6 +139,10 @@ function connect() {
         ws.onclose = null;
         connectionStatus.innerHTML = '<i class="fas fa-ban"></i> ' + t('chat.banned');
         connectionStatus.classList.add('disconnected');
+        // Disable input
+        textEl.disabled = true;
+        textEl.placeholder = '';
+        sendBtn.disabled = true;
       }
       if (msg.type === 'kicked') {
         addKickMsg(msg.message);
@@ -250,6 +260,14 @@ function sendMessage() {
 document.getElementById('menuToggle').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('menuToggle2').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('menuToggle3').onclick = () => document.getElementById('sidebar').classList.toggle('open');
+
+// Close sidebar when clicking outside on mobile
+document.addEventListener('click', (e) => {
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar.classList.contains('open') && !sidebar.contains(e.target) && !e.target.closest('.menu-toggle')) {
+    sidebar.classList.remove('open');
+  }
+});
 
 // === Load server config (name, version, limits) ===
 (async function loadConfig() {

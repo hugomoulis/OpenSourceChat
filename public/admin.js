@@ -101,7 +101,8 @@ async function loadClients() {
       <div class="client-item">
         <div class="client-info">
           <span class="client-name">#${c.id} - ${c.username}</span>
-          <span class="client-ip">${c.ip}</span>
+          <span class="client-ip copyable" onclick="copyText('${c.ip}')" title="Click to copy">${c.ip}</span>
+          ${c.fingerprint ? `<span class="client-fp">${c.fingerprint.substring(0, 8)}...</span>` : ''}
         </div>
         <div class="client-actions">
           <button class="btn-kick" onclick="kickClient(${c.id})"><i class="fas fa-right-from-bracket"></i> ${t('admin.kickBtn')}</button>
@@ -196,18 +197,38 @@ async function loadBans() {
   if (!adminLoggedIn) return;
   try {
     const res = await fetch('/api/admin/bans');
-    const bans = await res.json();
+    const entries = await res.json();
     const list = document.getElementById('bansList');
-    if (bans.length === 0) {
+
+    if (entries.length === 0) {
       list.innerHTML = `<p class="no-data">${t('admin.noBans')}</p>`;
       return;
     }
-    list.innerHTML = bans.map(ip => `
+
+    list.innerHTML = entries.map((b, i) => `
       <div class="ban-item">
-        <span>${ip}</span>
-        <button class="btn-unban" onclick="unbanIp('${ip}')"><i class="fas fa-check"></i> ${t('admin.unbanBtn')}</button>
+        <div class="ban-info">
+          <span class="ban-username"><i class="fas fa-user"></i> ${b.username}</span>
+          <span class="ban-details">
+            <span class="ban-badge">IP: ${b.ip}</span>
+            ${b.fingerprint ? `<span class="ban-badge fp">FP: ${b.fingerprint.substring(0, 8)}...</span>` : ''}
+          </span>
+          <span class="ban-date">${new Date(b.date).toLocaleDateString()}</span>
+        </div>
+        <button class="btn-unban" onclick="unbanEntry(${i})"><i class="fas fa-check"></i> ${t('admin.unbanBtn')}</button>
       </div>
     `).join('');
+  } catch {}
+}
+
+async function unbanEntry(index) {
+  try {
+    await fetch('/api/admin/unban', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ index })
+    });
+    loadBans();
   } catch {}
 }
 
@@ -294,21 +315,17 @@ document.getElementById('banIpBtn').onclick = async () => {
   } catch {}
 };
 
-async function unbanIp(ip) {
-  try {
-    await fetch('/api/admin/unban', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip })
-    });
-    loadBans();
-  } catch {}
-}
-
 // Refresh buttons
 document.getElementById('refreshClients').onclick = loadClients;
 document.getElementById('refreshBans').onclick = loadBans;
 document.getElementById('refreshMessages').onclick = loadMessages;
+
+// Copy text to clipboard
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => {
+    // Brief visual feedback could be added here
+  }).catch(() => {});
+}
 
 // Auto-refresh every 10s
 setInterval(() => {

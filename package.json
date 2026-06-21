@@ -1,11 +1,11 @@
 {
-  "name": "mtnechat",
-  "version": "2.0.0",
-  "description": "MtneChat - Serveur de chat",
+  "name": "openchat",
+  "version": "0.0.5",
+  "description": "OpenChat - Serveur de chat",
   "main": "launcher.js",
   "scripts": {
     "start": "node launcher.js",
-    "build": "pkg launcher.js --targets node18-win-x64 --output MtneChat.exe --public"
+    "build": "pkg launcher.js --targets node18-win-x64 --output OpenChat.exe --public"
   },
   "pkg": {
     "scripts": [
@@ -18,6 +18,7 @@
     "ws": "^8.13.0"
   },
   "devDependencies": {
+    "javascript-obfuscator": "^5.4.3",
     "pkg": "^5.8.1"
   }
 }
