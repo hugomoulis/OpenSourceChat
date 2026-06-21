@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Executables
+*.exe
+
+# Data files (generated at runtime)
+logs.txt
+connections.txt
+history.json
+bans.json
+
+# OS
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
