@@ -1,14 +1,12 @@
 # Dependencies
 node_modules/
 
-# Executables
-*.exe
-
 # Data files (generated at runtime)
 logs.txt
 connections.txt
 history.json
 bans.json
+ip_tracking.json
 
 # OS
 Thumbs.db

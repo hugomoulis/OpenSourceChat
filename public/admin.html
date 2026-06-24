@@ -28,6 +28,7 @@
         <button class="nav-btn" id="navMessages"><i class="fas fa-comments"></i> <span data-i18n="admin.navMessages">Messages</span></button>
         <button class="nav-btn" id="navBans"><i class="fas fa-ban"></i> <span data-i18n="admin.navBans">Bans</span></button>
         <button class="nav-btn" id="navActions"><i class="fas fa-wrench"></i> <span data-i18n="admin.navActions">Actions</span></button>
+        <button class="nav-btn" id="navLegal"><i class="fas fa-scale-balanced"></i> <span data-i18n="admin.navLegal">Legal</span></button>
       </div>
     </aside>
 
@@ -53,15 +54,23 @@
         <!-- Panel -->
         <div class="admin-panel" id="adminPanel" style="display:none;">
           <div class="admin-sections">
-            <!-- Users -->
+            <!-- Users (online + offline with tracking) -->
             <div class="admin-section" id="section-users">
               <div class="admin-card">
                 <div class="admin-card-header">
-                  <h3><i class="fas fa-users"></i> <span data-i18n="admin.usersTitle">Utilisateurs connectés</span></h3>
+                  <h3><i class="fas fa-circle" style="color:var(--success);font-size:0.6rem"></i> <span data-i18n="admin.online">Online</span></h3>
                   <button class="btn-refresh" id="refreshClients"><i class="fas fa-arrows-rotate"></i></button>
                 </div>
                 <div class="admin-card-body">
-                  <div id="clientsList" class="clients-list"></div>
+                  <div id="clientsOnlineList" class="clients-list"></div>
+                </div>
+              </div>
+              <div class="admin-card" style="margin-top:15px;">
+                <div class="admin-card-header">
+                  <h3><i class="fas fa-circle" style="color:var(--text-muted);font-size:0.6rem"></i> <span data-i18n="admin.offline">Offline</span></h3>
+                </div>
+                <div class="admin-card-body">
+                  <div id="clientsOfflineList" class="clients-list"></div>
                 </div>
               </div>
             </div>
@@ -87,10 +96,6 @@
                   <button class="btn-refresh" id="refreshBans"><i class="fas fa-arrows-rotate"></i></button>
                 </div>
                 <div class="admin-card-body">
-                  <div class="ban-input-row">
-                    <input type="text" id="banIpInput" data-i18n-placeholder="admin.banIpPlaceholder" placeholder="Entrer une IP à bannir">
-                    <button id="banIpBtn" class="btn-danger"><i class="fas fa-ban"></i> <span data-i18n="admin.banIpBtn">Bannir</span></button>
-                  </div>
                   <div id="bansList" class="bans-list"></div>
                 </div>
               </div>
@@ -111,13 +116,34 @@
                 <div class="lock-status" id="lockStatus"></div>
               </div>
             </div>
+
+            <!-- Legal -->
+            <div class="admin-section" id="section-legal" style="display:none;">
+              <div class="admin-card">
+                <div class="admin-card-header">
+                  <h3><i class="fas fa-scale-balanced"></i> <span data-i18n="admin.navLegal">Legal</span></h3>
+                </div>
+                <div class="admin-card-body">
+                  <div class="legal-edit-tabs">
+                    <button class="legal-tab active" onclick="showLegalTab('legalNotice')" data-i18n="legal.legalNotice">Mentions légales</button>
+                    <button class="legal-tab" onclick="showLegalTab('privacyPolicy')" data-i18n="legal.privacyPolicy">Politique de confidentialité</button>
+                    <button class="legal-tab" onclick="showLegalTab('terms')" data-i18n="legal.terms">CGU</button>
+                    <button class="legal-tab" onclick="showLegalTab('chatRules')" data-i18n="legal.chatRules">Règlement du chat</button>
+                  </div>
+                  <textarea id="legalEditor" rows="12" style="width:100%;margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,0.05);color:var(--text);font-size:0.85rem;resize:vertical;outline:none;"></textarea>
+                  <button id="saveLegalBtn" class="btn-primary" style="margin-top:10px;"><i class="fas fa-save"></i> <span data-i18n="admin.saveLegal">Enregistrer</span></button>
+                  <span id="legalSaveStatus" style="margin-left:10px;font-size:0.8rem;color:var(--success);"></span>
+                </div>
+              </div>
+            </div>
+
           </div>
         </div>
       </section>
     </main>
   </div>
 
-<script src="/i18n.js?v=4"></script>
+<script src="/i18n.js?v=5"></script>
 <script src="/admin.js?v=4"></script>
 </body>
 </html>

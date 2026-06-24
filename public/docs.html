@@ -28,8 +28,11 @@ body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--
 .docs-header { text-align: center; margin-bottom: 40px; }
 .docs-header h1 { font-size: 2rem; color: var(--accent); margin-bottom: 8px; }
 .docs-header p { color: var(--muted); }
-.docs-header .back-link { display: inline-block; margin-top: 15px; color: var(--primary); text-decoration: none; font-size: 0.9rem; }
-.docs-header .back-link:hover { text-decoration: underline; }
+.back-link { display: inline-block; margin-top: 15px; color: var(--primary); text-decoration: none; font-size: 0.9rem; }
+.back-link:hover { text-decoration: underline; }
+.lang-btns { display: inline-flex; gap: 6px; margin-left: 15px; vertical-align: middle; }
+.lang-btn { padding: 4px 12px; border-radius: 4px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; font-size: 0.8rem; transition: all 0.2s; }
+.lang-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
 
 .docs-section { margin-bottom: 40px; }
 .docs-section h2 { font-size: 1.3rem; color: var(--accent); margin-bottom: 15px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
@@ -45,7 +48,6 @@ body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--
 .endpoint-body { padding: 0 18px 15px; }
 .endpoint-body p { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
 .endpoint-body code { background: var(--bg-code); padding: 2px 6px; border-radius: 3px; font-size: 0.8rem; color: var(--accent); }
-
 pre { background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px; padding: 14px; font-size: 0.8rem; overflow-x: auto; margin: 8px 0; color: var(--muted); }
 
 .ws-msg { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; padding: 14px 18px; }
@@ -59,329 +61,270 @@ pre { background: var(--bg-code); border: 1px solid var(--border); border-radius
 .config-table td:first-child { font-family: monospace; color: var(--primary); white-space: nowrap; }
 .config-table td:nth-child(2) { color: var(--warning); font-family: monospace; }
 .config-table td:last-child { color: var(--muted); }
-
 .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; }
 .badge-auth { background: rgba(255,107,107,0.15); color: var(--danger); }
 </style>
 </head>
 <body>
-<div class="docs-container">
-  <div class="docs-header">
-    <h1><i class="fas fa-book"></i> <span class="server-name">OpenChat</span> — <span id="docsTitle">API Documentation</span></h1>
-    <p id="docsSubtitle">Full REST API and WebSocket protocol reference</p>
-    <div style="margin-top:15px;display:flex;gap:8px;justify-content:center;">
-      <a href="/admin" class="back-link"><i class="fas fa-arrow-left"></i> <span id="backText">Back to admin panel</span></a>
-      <button onclick="setDocsLang('en')" id="btnEn" style="padding:4px 12px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:0.8rem;">EN</button>
-      <button onclick="setDocsLang('fr')" id="btnFr" style="padding:4px 12px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:0.8rem;">FR</button>
-    </div>
-  </div>
+<div class="docs-container" id="docsContent"></div>
 
-  <!-- Config -->
-  <div class="docs-section">
-    <h2><i class="fas fa-gear"></i> Configuration (server.js)</h2>
-    <p style="color:var(--muted);margin-bottom:15px;font-size:0.9rem;">All values are editable in the <code>CONFIG</code> block at the top of <code>server.js</code>.</p>
-    <table class="config-table">
-      <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
-      <tr><td>PORT</td><td>3000</td><td>HTTP/WS server port</td></tr>
-      <tr><td>ADMIN_PASSWORD</td><td>"admin123"</td><td>Admin panel password</td></tr>
-      <tr><td>MAX_HISTORY</td><td>50</td><td>Max messages kept in memory</td></tr>
-      <tr><td>MAX_MESSAGE_LENGTH</td><td>500</td><td>Max message length (characters)</td></tr>
-      <tr><td>RATE_LIMIT_MS</td><td>1000</td><td>Min delay between 2 messages (ms)</td></tr>
-      <tr><td>MIN_USERNAME_LENGTH</td><td>2</td><td>Min username length</td></tr>
-      <tr><td>MAX_USERNAME_LENGTH</td><td>20</td><td>Max username length</td></tr>
-      <tr><td>KICK_DURATION_MS</td><td>15000</td><td>Kick duration (ms)</td></tr>
-      <tr><td>ADMIN_MAX_ATTEMPTS</td><td>5</td><td>Login attempts before lockout</td></tr>
-      <tr><td>ADMIN_BLOCK_DURATION_MS</td><td>300000</td><td>Lockout duration (ms)</td></tr>
-      <tr><td>SERVER_NAME</td><td>"OpenChat"</td><td>Display name (used everywhere in UI)</td></tr>
-      <tr><td>VERSION</td><td>"2.2.0"</td><td>Server version</td></tr>
-      <tr><td>LANG</td><td>"fr"</td><td>Language: "fr" or "en"</td></tr>
-    </table>
-  </div>
-
-  <!-- REST API -->
-  <div class="docs-section">
-    <h2><i class="fas fa-plug"></i> REST API</h2>
-
-    <h3>Public</h3>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/config</span></div>
-      <div class="endpoint-desc">Returns the public server configuration (limits, name, version, language).</div>
-      <div class="endpoint-body">
-<pre>{
-  "serverName": "OpenChat",
-  "version": "2.2.0",
-  "lang": "fr",
-  "maxMessageLength": 500,
-  "minUsernameLength": 2,
-  "maxUsernameLength": 20,
-  "rateLimitMs": 1000
-}</pre>
-      </div>
-    </div>
-
-    <h3>Admin <span class="badge badge-auth"><i class="fas fa-lock"></i> Auth required</span></h3>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/login</span></div>
-      <div class="endpoint-desc">Authenticate as admin. Returns a session token. Rate-limited (5 attempts, 5min lockout).</div>
-      <div class="endpoint-body">
-        <p><strong>Body:</strong> <code>{ "password": "string" }</code></p>
-        <p><strong>Response:</strong> <code>{ "success": true, "token": "hex..." }</code> or <code>401</code> / <code>429</code></p>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/admin/clients</span></div>
-      <div class="endpoint-desc">List connected users (only registered ones with a username).</div>
-      <div class="endpoint-body">
-<pre>[{ "id": 1, "ip": "192.168.1.10", "username": "Hugo" }]</pre>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/kick</span></div>
-      <div class="endpoint-desc">Kick a user by ID. Disconnected for the configured duration.</div>
-      <div class="endpoint-body">
-        <p><strong>Body:</strong> <code>{ "id": number }</code></p>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/kick-user</span></div>
-      <div class="endpoint-desc">Kick a user by username.</div>
-      <div class="endpoint-body">
-        <p><strong>Body:</strong> <code>{ "username": "string" }</code></p>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/ban</span></div>
-      <div class="endpoint-desc">Permanently ban an IP address.</div>
-      <div class="endpoint-body">
-        <p><strong>Body:</strong> <code>{ "ip": "string" }</code></p>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/ban-user</span></div>
-      <div class="endpoint-desc">Ban a user by username (finds and bans their IP).</div>
-      <div class="endpoint-body">
-        <p><strong>Body:</strong> <code>{ "username": "string" }</code></p>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/unban</span></div>
-      <div class="endpoint-desc">Remove an IP from the ban list.</div>
-      <div class="endpoint-body">
-        <p><strong>Body:</strong> <code>{ "ip": "string" }</code></p>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/admin/bans</span></div>
-      <div class="endpoint-desc">List all banned IPs.</div>
-      <div class="endpoint-body">
-<pre>["192.168.1.50", "10.0.0.5"]</pre>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/warn</span></div>
-      <div class="endpoint-desc">Send a warning popup to a connected user.</div>
-      <div class="endpoint-body">
-        <p><strong>Body:</strong> <code>{ "username": "string", "message": "string" }</code></p>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/lock</span></div>
-      <div class="endpoint-desc">Lock the chat. No one can send messages. Broadcasts to all clients.</div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/unlock</span></div>
-      <div class="endpoint-desc">Unlock the chat. Broadcasts to all clients.</div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/admin/lock-status</span></div>
-      <div class="endpoint-desc">Returns current lock state.</div>
-      <div class="endpoint-body">
-<pre>{ "locked": false }</pre>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/clear-chat</span></div>
-      <div class="endpoint-desc">Clear entire chat history. All connected clients see messages disappear.</div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method get">GET</span><span class="endpoint-path">/api/admin/messages</span></div>
-      <div class="endpoint-desc">Returns all messages in history.</div>
-      <div class="endpoint-body">
-<pre>[{ "type": "message", "id": 1, "user": "Hugo", "text": "Hello", "time": "2025-...", "ip": "..." }]</pre>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/delete-message</span></div>
-      <div class="endpoint-desc">Delete a specific message. Disappears from all clients. Author is notified.</div>
-      <div class="endpoint-body">
-        <p><strong>Body:</strong> <code>{ "id": number }</code></p>
-      </div>
-    </div>
-
-    <div class="endpoint">
-      <div class="endpoint-header"><span class="method post">POST</span><span class="endpoint-path">/api/admin/clear-logs</span></div>
-      <div class="endpoint-desc">Clear the logs.txt file (server logs, not chat).</div>
-    </div>
-  </div>
-
-  <!-- WebSocket -->
-  <div class="docs-section">
-    <h2><i class="fas fa-bolt"></i> WebSocket Protocol</h2>
-    <p style="color:var(--muted);margin-bottom:15px;font-size:0.9rem;">Connection: <code>ws://localhost:3000</code> — All messages are JSON.</p>
-
-    <h3>Client → Server</h3>
-
-    <div class="ws-msg">
-      <span class="ws-type">setUsername</span><span class="ws-dir">→ Server</span>
-      <div class="ws-desc">Register the user. <strong>Required</strong> before sending messages. Also used for username changes.</div>
-<pre>{ "type": "setUsername", "user": "Hugo" }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">message</span><span class="ws-dir">→ Server</span>
-      <div class="ws-desc">Send a chat message. Ignored if not registered or chat is locked.</div>
-<pre>{ "type": "message", "user": "Hugo", "text": "Hello!" }</pre>
-    </div>
-
-    <h3>Server → Client</h3>
-
-    <div class="ws-msg">
-      <span class="ws-type">message</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">New chat message (broadcast to all).</div>
-<pre>{ "type": "message", "id": 42, "user": "Hugo", "text": "Hello!", "time": "2025-01-01T12:00:00Z" }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">history</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">Message history, sent once on registration.</div>
-<pre>{ "type": "history", "messages": [...] }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">clientCount</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">Unique connected user count (broadcast on every change).</div>
-<pre>{ "type": "clientCount", "count": 3 }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">chatLocked</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">Broadcast when admin locks or unlocks the chat.</div>
-<pre>{ "type": "chatLocked", "locked": true }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">chatCleared</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">Broadcast when admin clears the chat. Client should remove all displayed messages.</div>
-<pre>{ "type": "chatCleared" }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">messageDeleted</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">A message was deleted by admin. Client should remove it. Author is notified.</div>
-<pre>{ "type": "messageDeleted", "id": 42, "user": "Hugo" }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">banned</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">User is banned. Connection closed immediately after.</div>
-<pre>{ "type": "banned", "message": "You have been banned from this server." }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">kicked</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">User is temporarily kicked.</div>
-<pre>{ "type": "kicked", "message": "You have been kicked. Reconnecting in 15 seconds..." }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">adminAlert</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">Admin warning/popup sent to a specific user.</div>
-<pre>{ "type": "adminAlert", "message": "Please follow the rules." }</pre>
-    </div>
-
-    <div class="ws-msg">
-      <span class="ws-type">system</span><span class="ws-dir">← Server</span>
-      <div class="ws-desc">System message (e.g. trying to send while chat is locked).</div>
-<pre>{ "type": "system", "message": "Chat is locked by an administrator." }</pre>
-    </div>
-  </div>
-
-  <!-- Pages -->
-  <div class="docs-section">
-    <h2><i class="fas fa-globe"></i> Pages</h2>
-    <table class="config-table">
-      <tr><th>URL</th><th>Description</th><th>Access</th></tr>
-      <tr><td>/</td><td>Main chat</td><td>Public</td></tr>
-      <tr><td>/admin</td><td>Admin panel</td><td>Password</td></tr>
-      <tr><td>/admin/docs</td><td>This documentation</td><td>Public</td></tr>
-    </table>
-  </div>
-
-  <!-- Files -->
-  <div class="docs-section">
-    <h2><i class="fas fa-folder"></i> Auto-generated Files</h2>
-    <table class="config-table">
-      <tr><th>File</th><th>Description</th></tr>
-      <tr><td>history.json</td><td>Message history (persists across restarts)</td></tr>
-      <tr><td>logs.txt</td><td>All sent messages log</td></tr>
-      <tr><td>connections.txt</td><td>Connection/disconnection log</td></tr>
-      <tr><td>bans.txt</td><td>Banned IPs list</td></tr>
-    </table>
-  </div>
-
-</div>
 <script>
-const docsI18n = {
+const docsData = {
   en: {
     title: 'API Documentation',
     subtitle: 'Full REST API and WebSocket protocol reference',
     back: 'Back to admin panel',
+    configTitle: 'Configuration (config.js)',
+    configDesc: 'All values are editable in <code>config.js</code> Type "reload" in the console to apply.',
+    configHeaders: ['Variable', 'Default', 'Description'],
+    configRows: [
+      ['PORT', '80', 'HTTP/WS server port'],
+      ['ADMIN_PASSWORD', '"admin"', 'Admin panel password'],
+      ['MAX_HISTORY', '50', 'Max messages kept in memory'],
+      ['MAX_MESSAGE_LENGTH', '500', 'Max message length (characters)'],
+      ['RATE_LIMIT_MS', '1000', 'Min delay between 2 messages (ms)'],
+      ['MIN_USERNAME_LENGTH', '2', 'Min username length'],
+      ['MAX_USERNAME_LENGTH', '20', 'Max username length'],
+      ['KICK_DURATION_MS', '15000', 'Kick duration (ms)'],
+      ['ADMIN_MAX_ATTEMPTS', '5', 'Login attempts before lockout'],
+      ['ADMIN_BLOCK_DURATION_MS', '300000', 'Lockout duration (ms)'],
+      ['SERVER_NAME', '"OpenChat"', 'Display name (used everywhere)'],
+      ['VERSION', '"0.0.5"', 'Server version'],
+      ['LANG', '"fr"', 'Language: "fr" or "en"'],
+    ],
+    apiTitle: 'REST API',
+    publicTitle: 'Public',
+    adminTitle: 'Admin',
+    authRequired: 'Auth required',
+    endpoints: [
+      { method: 'GET', path: '/api/config', desc: 'Returns the public server configuration.', body: null, response: '{ "serverName": "OpenChat", "version": "0.0.5", "lang": "fr", ... }' },
+      { method: 'POST', path: '/api/admin/login', desc: 'Authenticate as admin. Rate-limited.', body: '{ "password": "string" }', response: '{ "success": true, "token": "hex..." }' },
+      { method: 'GET', path: '/api/admin/clients', desc: 'List connected users.', body: null, response: '[{ "id": 1, "ip": "...", "username": "Hugo", "fingerprint": "..." }]' },
+      { method: 'POST', path: '/api/admin/kick', desc: 'Kick a user by ID.', body: '{ "id": number }', response: null },
+      { method: 'POST', path: '/api/admin/kick-user', desc: 'Kick a user by username.', body: '{ "username": "string" }', response: null },
+      { method: 'POST', path: '/api/admin/ban', desc: 'Ban an IP (+ fingerprint if connected).', body: '{ "ip": "string" }', response: null },
+      { method: 'POST', path: '/api/admin/ban-user', desc: 'Ban a user by username (IP + fingerprint).', body: '{ "username": "string" }', response: null },
+      { method: 'POST', path: '/api/admin/unban', desc: 'Remove a ban entry by index.', body: '{ "index": number }', response: null },
+      { method: 'GET', path: '/api/admin/bans', desc: 'List all ban entries.', body: null, response: '[{ "ip": "...", "fingerprint": "...", "username": "...", "date": "..." }]' },
+      { method: 'POST', path: '/api/admin/warn', desc: 'Send a warning popup to a user.', body: '{ "username": "string", "message": "string" }', response: null },
+      { method: 'POST', path: '/api/admin/lock', desc: 'Lock the chat. Broadcasts to all.', body: null, response: null },
+      { method: 'POST', path: '/api/admin/unlock', desc: 'Unlock the chat. Broadcasts to all.', body: null, response: null },
+      { method: 'GET', path: '/api/admin/lock-status', desc: 'Returns lock state.', body: null, response: '{ "locked": false }' },
+      { method: 'POST', path: '/api/admin/clear-chat', desc: 'Clear chat history. Broadcasts to all.', body: null, response: null },
+      { method: 'GET', path: '/api/admin/messages', desc: 'Returns all messages in history.', body: null, response: null },
+      { method: 'POST', path: '/api/admin/delete-message', desc: 'Delete a message. Author is notified.', body: '{ "id": number }', response: null },
+      { method: 'POST', path: '/api/admin/clear-logs', desc: 'Clear logs.txt.', body: null, response: null },
+    ],
+    wsTitle: 'WebSocket Protocol',
+    wsDesc: 'Connection: <code>ws://localhost:PORT</code> — All messages are JSON.',
+    wsClientTitle: 'Client → Server',
+    wsServerTitle: 'Server → Client',
+    wsMessages: [
+      { type: 'setUsername', dir: '→', desc: 'Register username. Required before sending messages.' },
+      { type: 'message', dir: '→', desc: 'Send a chat message.' },
+      { type: 'message', dir: '←', desc: 'New chat message (broadcast).' },
+      { type: 'history', dir: '←', desc: 'Message history sent on first connection.' },
+      { type: 'clientCount', dir: '←', desc: 'Online user count.' },
+      { type: 'chatLocked', dir: '←', desc: 'Chat lock/unlock notification.' },
+      { type: 'chatCleared', dir: '←', desc: 'Chat cleared notification.' },
+      { type: 'messageDeleted', dir: '←', desc: 'Message deleted notification.' },
+      { type: 'banned', dir: '←', desc: 'User is banned.' },
+      { type: 'kicked', dir: '←', desc: 'User is kicked.' },
+      { type: 'adminAlert', dir: '←', desc: 'Admin warning/popup.' },
+      { type: 'system', dir: '←', desc: 'System message.' },
+    ],
+    pagesTitle: 'Pages',
+    pagesHeaders: ['URL', 'Description', 'Access'],
+    pagesRows: [
+      ['/', 'Main chat', 'Public'],
+      ['/admin', 'Admin panel', 'Password'],
+      ['/admin/docs', 'This documentation', 'Public'],
+    ],
+    filesTitle: 'Auto-generated Files',
+    filesHeaders: ['File', 'Description'],
+    filesRows: [
+      ['history.json', 'Message history (persists across restarts)'],
+      ['logs.txt', 'All sent messages log'],
+      ['connections.txt', 'Connection/disconnection log'],
+      ['bans.json', 'Ban entries (IP + fingerprint + username)'],
+    ],
   },
   fr: {
     title: 'Documentation API',
     subtitle: "Référence complète de l'API REST et du protocole WebSocket",
-    back: "Retour au panneau admin",
+    back: 'Retour au panneau admin',
+    configTitle: 'Configuration (config.js)',
+    configDesc: 'Toutes les valeurs sont modifiables dans <code>config.js</code> à côté de l\'exe. Tape "reload" dans la console pour appliquer.',
+    configHeaders: ['Variable', 'Défaut', 'Description'],
+    configRows: [
+      ['PORT', '80', 'Port du serveur HTTP/WS'],
+      ['ADMIN_PASSWORD', '"admin"', 'Mot de passe du panneau admin'],
+      ['MAX_HISTORY', '50', 'Messages max en mémoire'],
+      ['MAX_MESSAGE_LENGTH', '500', 'Longueur max d\'un message (caractères)'],
+      ['RATE_LIMIT_MS', '1000', 'Délai min entre 2 messages (ms)'],
+      ['MIN_USERNAME_LENGTH', '2', 'Longueur min du pseudo'],
+      ['MAX_USERNAME_LENGTH', '20', 'Longueur max du pseudo'],
+      ['KICK_DURATION_MS', '15000', 'Durée du kick (ms)'],
+      ['ADMIN_MAX_ATTEMPTS', '5', 'Tentatives avant blocage'],
+      ['ADMIN_BLOCK_DURATION_MS', '300000', 'Durée du blocage (ms)'],
+      ['SERVER_NAME', '"OpenChat"', 'Nom affiché partout dans l\'UI'],
+      ['VERSION', '"0.0.5"', 'Version du serveur'],
+      ['LANG', '"fr"', 'Langue : "fr" ou "en"'],
+    ],
+    apiTitle: 'API REST',
+    publicTitle: 'Public',
+    adminTitle: 'Admin',
+    authRequired: 'Auth requise',
+    endpoints: [
+      { method: 'GET', path: '/api/config', desc: 'Retourne la configuration publique du serveur.', body: null, response: '{ "serverName": "OpenChat", "version": "0.0.5", "lang": "fr", ... }' },
+      { method: 'POST', path: '/api/admin/login', desc: 'Authentification admin. Rate-limité.', body: '{ "password": "string" }', response: '{ "success": true, "token": "hex..." }' },
+      { method: 'GET', path: '/api/admin/clients', desc: 'Liste les utilisateurs connectés.', body: null, response: '[{ "id": 1, "ip": "...", "username": "Hugo", "fingerprint": "..." }]' },
+      { method: 'POST', path: '/api/admin/kick', desc: 'Kick un utilisateur par ID.', body: '{ "id": number }', response: null },
+      { method: 'POST', path: '/api/admin/kick-user', desc: 'Kick un utilisateur par pseudo.', body: '{ "username": "string" }', response: null },
+      { method: 'POST', path: '/api/admin/ban', desc: 'Bannit une IP (+ fingerprint si connecté).', body: '{ "ip": "string" }', response: null },
+      { method: 'POST', path: '/api/admin/ban-user', desc: 'Bannit un utilisateur par pseudo (IP + fingerprint).', body: '{ "username": "string" }', response: null },
+      { method: 'POST', path: '/api/admin/unban', desc: 'Supprime une entrée de ban par index.', body: '{ "index": number }', response: null },
+      { method: 'GET', path: '/api/admin/bans', desc: 'Liste toutes les entrées de ban.', body: null, response: '[{ "ip": "...", "fingerprint": "...", "username": "...", "date": "..." }]' },
+      { method: 'POST', path: '/api/admin/warn', desc: 'Envoie un avertissement popup à un utilisateur.', body: '{ "username": "string", "message": "string" }', response: null },
+      { method: 'POST', path: '/api/admin/lock', desc: 'Verrouille le chat. Broadcast à tous.', body: null, response: null },
+      { method: 'POST', path: '/api/admin/unlock', desc: 'Déverrouille le chat. Broadcast à tous.', body: null, response: null },
+      { method: 'GET', path: '/api/admin/lock-status', desc: 'Retourne l\'état du verrou.', body: null, response: '{ "locked": false }' },
+      { method: 'POST', path: '/api/admin/clear-chat', desc: 'Vide l\'historique du chat. Broadcast à tous.', body: null, response: null },
+      { method: 'GET', path: '/api/admin/messages', desc: 'Retourne tous les messages de l\'historique.', body: null, response: null },
+      { method: 'POST', path: '/api/admin/delete-message', desc: 'Supprime un message. L\'auteur est notifié.', body: '{ "id": number }', response: null },
+      { method: 'POST', path: '/api/admin/clear-logs', desc: 'Vide logs.txt.', body: null, response: null },
+    ],
+    wsTitle: 'Protocole WebSocket',
+    wsDesc: 'Connexion : <code>ws://localhost:PORT</code> — Tous les messages sont en JSON.',
+    wsClientTitle: 'Client → Serveur',
+    wsServerTitle: 'Serveur → Client',
+    wsMessages: [
+      { type: 'setUsername', dir: '→', desc: 'Enregistre le pseudo. Obligatoire avant d\'envoyer des messages.' },
+      { type: 'message', dir: '→', desc: 'Envoie un message dans le chat.' },
+      { type: 'message', dir: '←', desc: 'Nouveau message (broadcast à tous).' },
+      { type: 'history', dir: '←', desc: 'Historique envoyé à la première connexion.' },
+      { type: 'clientCount', dir: '←', desc: 'Nombre d\'utilisateurs en ligne.' },
+      { type: 'chatLocked', dir: '←', desc: 'Notification de verrouillage/déverrouillage.' },
+      { type: 'chatCleared', dir: '←', desc: 'Notification de vidage du chat.' },
+      { type: 'messageDeleted', dir: '←', desc: 'Notification de suppression de message.' },
+      { type: 'banned', dir: '←', desc: 'L\'utilisateur est banni.' },
+      { type: 'kicked', dir: '←', desc: 'L\'utilisateur est kick.' },
+      { type: 'adminAlert', dir: '←', desc: 'Avertissement admin.' },
+      { type: 'system', dir: '←', desc: 'Message système.' },
+    ],
+    pagesTitle: 'Pages',
+    pagesHeaders: ['URL', 'Description', 'Accès'],
+    pagesRows: [
+      ['/', 'Chat principal', 'Public'],
+      ['/admin', 'Panneau admin', 'Mot de passe'],
+      ['/admin/docs', 'Cette documentation', 'Public'],
+    ],
+    filesTitle: 'Fichiers auto-générés',
+    filesHeaders: ['Fichier', 'Description'],
+    filesRows: [
+      ['history.json', 'Historique des messages (persistant)'],
+      ['logs.txt', 'Logs de tous les messages envoyés'],
+      ['connections.txt', 'Logs des connexions/déconnexions'],
+      ['bans.json', 'Entrées de ban (IP + fingerprint + pseudo)'],
+    ],
   }
 };
 
-let docsLang = 'en';
+let currentLang = 'en';
+let serverName = 'OpenSourceChat';
 
-function setDocsLang(lang) {
-  docsLang = lang;
-  const t = docsI18n[lang] || docsI18n.en;
-  document.getElementById('docsTitle').textContent = t.title;
-  document.getElementById('docsSubtitle').textContent = t.subtitle;
-  document.getElementById('backText').textContent = t.back;
-  document.getElementById('btnEn').style.background = lang === 'en' ? 'var(--primary)' : 'transparent';
-  document.getElementById('btnEn').style.color = lang === 'en' ? 'white' : 'var(--text)';
-  document.getElementById('btnFr').style.background = lang === 'fr' ? 'var(--primary)' : 'transparent';
-  document.getElementById('btnFr').style.color = lang === 'fr' ? 'white' : 'var(--text)';
+function renderDocs(lang) {
+  currentLang = lang;
+  const d = docsData[lang];
+  const container = document.getElementById('docsContent');
+
+  let html = `
+  <div class="docs-header">
+    <h1><i class="fas fa-book"></i> ${serverName} — ${d.title}</h1>
+    <p>${d.subtitle}</p>
+    <div style="margin-top:15px;">
+      <a href="/admin" class="back-link"><i class="fas fa-arrow-left"></i> ${d.back}</a>
+      <span class="lang-btns">
+        <button class="lang-btn ${lang==='en'?'active':''}" onclick="renderDocs('en')">EN</button>
+        <button class="lang-btn ${lang==='fr'?'active':''}" onclick="renderDocs('fr')">FR</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="docs-section">
+    <h2><i class="fas fa-gear"></i> ${d.configTitle}</h2>
+    <p style="color:var(--muted);margin-bottom:15px;font-size:0.9rem;">${d.configDesc}</p>
+    <table class="config-table">
+      <tr>${d.configHeaders.map(h => `<th>${h}</th>`).join('')}</tr>
+      ${d.configRows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}
+    </table>
+  </div>
+
+  <div class="docs-section">
+    <h2><i class="fas fa-plug"></i> ${d.apiTitle}</h2>
+    <h3>${d.publicTitle}</h3>
+    ${renderEndpoint(d.endpoints[0])}
+    <h3>${d.adminTitle} <span class="badge badge-auth"><i class="fas fa-lock"></i> ${d.authRequired}</span></h3>
+    ${d.endpoints.slice(1).map(e => renderEndpoint(e)).join('')}
+  </div>
+
+  <div class="docs-section">
+    <h2><i class="fas fa-bolt"></i> ${d.wsTitle}</h2>
+    <p style="color:var(--muted);margin-bottom:15px;font-size:0.9rem;">${d.wsDesc}</p>
+    <h3>${d.wsClientTitle}</h3>
+    ${d.wsMessages.filter(m=>m.dir==='→').map(m => renderWsMsg(m)).join('')}
+    <h3>${d.wsServerTitle}</h3>
+    ${d.wsMessages.filter(m=>m.dir==='←').map(m => renderWsMsg(m)).join('')}
+  </div>
+
+  <div class="docs-section">
+    <h2><i class="fas fa-globe"></i> ${d.pagesTitle}</h2>
+    <table class="config-table">
+      <tr>${d.pagesHeaders.map(h => `<th>${h}</th>`).join('')}</tr>
+      ${d.pagesRows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}
+    </table>
+  </div>
+
+  <div class="docs-section">
+    <h2><i class="fas fa-folder"></i> ${d.filesTitle}</h2>
+    <table class="config-table">
+      <tr>${d.filesHeaders.map(h => `<th>${h}</th>`).join('')}</tr>
+      ${d.filesRows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}
+    </table>
+  </div>`;
+
+  container.innerHTML = html;
   localStorage.setItem('docs_lang', lang);
 }
 
-// Load config and set initial lang
+function renderEndpoint(e) {
+  const methodClass = e.method.toLowerCase();
+  let bodyHtml = '';
+  if (e.body) bodyHtml += `<p><strong>Body:</strong> <code>${e.body}</code></p>`;
+  if (e.response) bodyHtml += `<pre>${e.response}</pre>`;
+  return `
+  <div class="endpoint">
+    <div class="endpoint-header"><span class="method ${methodClass}">${e.method}</span><span class="endpoint-path">${e.path}</span></div>
+    <div class="endpoint-desc">${e.desc}</div>
+    ${bodyHtml ? `<div class="endpoint-body">${bodyHtml}</div>` : ''}
+  </div>`;
+}
+
+function renderWsMsg(m) {
+  return `
+  <div class="ws-msg">
+    <span class="ws-type">${m.type}</span><span class="ws-dir">${m.dir === '→' ? '→ Server' : '← Client'}</span>
+    <div class="ws-desc">${m.desc}</div>
+  </div>`;
+}
+
+// Init
 fetch('/api/config').then(r => r.json()).then(c => {
-  document.querySelectorAll('.server-name').forEach(el => el.textContent = c.serverName);
-  document.title = c.serverName + ' — API Documentation';
+  serverName = c.serverName;
+  document.title = serverName + ' — API Docs';
   const savedLang = localStorage.getItem('docs_lang') || c.lang || 'en';
-  setDocsLang(savedLang);
-}).catch(() => {});
+  renderDocs(savedLang);
+}).catch(() => renderDocs('en'));
 </script>
 </body>
 </html>

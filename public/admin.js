@@ -34,12 +34,13 @@ connectWs();
 document.getElementById('menuToggle').onclick = () => document.querySelector('.sidebar').classList.toggle('open');
 
 // === Navigation admin ===
-const sections = ['users', 'messages', 'bans', 'actions'];
+const sections = ['users', 'messages', 'bans', 'actions', 'legal'];
 const navBtns = {
   users: document.getElementById('navUsers'),
   messages: document.getElementById('navMessages'),
   bans: document.getElementById('navBans'),
-  actions: document.getElementById('navActions')
+  actions: document.getElementById('navActions'),
+  legal: document.getElementById('navLegal')
 };
 
 function showSection(name) {
@@ -86,30 +87,64 @@ async function adminLogin() {
   }
 }
 
-// === Clients ===
+// === Users (Online + Offline) ===
 async function loadClients() {
   if (!adminLoggedIn) return;
   try {
-    const res = await fetch('/api/admin/clients');
-    const clients = await res.json();
-    const list = document.getElementById('clientsList');
+    const [clientsRes, trackingRes] = await Promise.all([
+      fetch('/api/admin/clients'),
+      fetch('/api/admin/ip-tracking')
+    ]);
+    const clients = await clientsRes.json();
+    const tracking = await trackingRes.json();
+    const onlineUsernames = new Set(clients.map(c => c.username));
+
+    // === Online section ===
+    const onlineList = document.getElementById('clientsOnlineList');
     if (clients.length === 0) {
-      list.innerHTML = `<p class="no-data">${t('admin.noUsers')}</p>`;
-      return;
+      onlineList.innerHTML = `<p class="no-data">${t('admin.noUsers')}</p>`;
+    } else {
+      onlineList.innerHTML = clients.map(c => {
+        const tracked = tracking.find(tr => tr.usernames.includes(c.username));
+        const allNames = tracked ? tracked.usernames : [c.username];
+        return `
+        <div class="client-item">
+          <div class="client-info">
+            <span class="client-name"><span class="online-badge">●</span> ${c.username}</span>
+            ${allNames.length > 1 ? `<span class="client-fp">${t('admin.alsoKnownAs')} ${allNames.filter(n => n !== c.username).join(', ')}</span>` : ''}
+          </div>
+          <div class="client-actions">
+            <button class="btn-msg-action warn" onclick="warnById(${c.id})" title="${t('admin.warnPrompt')}"><i class="fas fa-bullhorn"></i></button>
+            <button class="btn-msg-action kick" onclick="kickById(${c.id})" title="${t('admin.kickBtn')}"><i class="fas fa-shoe-prints"></i></button>
+            <button class="btn-msg-action ban" onclick="banById(${c.id})" title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
+          </div>
+        </div>`;
+      }).join('');
     }
-    list.innerHTML = clients.map(c => `
-      <div class="client-item">
-        <div class="client-info">
-          <span class="client-name">#${c.id} - ${c.username}</span>
-          <span class="client-ip copyable" onclick="copyText('${c.ip}')" title="Click to copy">${c.ip}</span>
-          ${c.fingerprint ? `<span class="client-fp">${c.fingerprint.substring(0, 8)}...</span>` : ''}
-        </div>
-        <div class="client-actions">
-          <button class="btn-kick" onclick="kickClient(${c.id})"><i class="fas fa-right-from-bracket"></i> ${t('admin.kickBtn')}</button>
-          <button class="btn-ban-client" onclick="banClient('${c.ip}')"><i class="fas fa-ban"></i> ${t('admin.banBtn')}</button>
-        </div>
-      </div>
-    `).join('');
+
+    // === Offline section ===
+    const offlineList = document.getElementById('clientsOfflineList');
+    const offlineEntries = tracking.filter(e => !e.online);
+    if (offlineEntries.length === 0) {
+      offlineList.innerHTML = `<p class="no-data">${t('admin.noOffline')}</p>`;
+    } else {
+      offlineList.innerHTML = offlineEntries.map(e => {
+        const lastName = e.usernames.slice(-1)[0] || '—';
+        return `
+        <div class="client-item tracking-item">
+          <div class="client-info">
+            <span class="client-name"><span class="offline-badge">○</span> ${lastName}</span>
+            ${e.usernames.length > 1 ? `<span class="client-fp">${t('admin.allPseudos')} ${e.usernames.join(', ')}</span>` : ''}
+            <span class="client-ip">${t('admin.lastSeen')} ${e.lastSeen ? new Date(e.lastSeen).toLocaleString() : '—'}</span>
+          </div>
+          <div class="client-actions">
+            <button class="btn-msg-action warn disabled" disabled title="${t('admin.offline')}"><i class="fas fa-bullhorn"></i></button>
+            <button class="btn-msg-action kick disabled" disabled title="${t('admin.offline')}"><i class="fas fa-shoe-prints"></i></button>
+            <button class="btn-msg-action ban" onclick="banUser('${lastName}')" title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
+          </div>
+        </div>`;
+      }).join('');
+    }
   } catch {}
 }
 
@@ -119,25 +154,33 @@ async function loadMessages() {
   try {
     const res = await fetch('/api/admin/messages');
     const messages = await res.json();
+    const clientsRes = await fetch('/api/admin/clients');
+    const clients = await clientsRes.json();
+    const onlineIds = new Set(clients.map(c => c.id));
+
     const list = document.getElementById('messagesList');
     if (messages.length === 0) {
       list.innerHTML = `<p class="no-data">${t('admin.noMessages')}</p>`;
       return;
     }
     list.innerHTML = messages.map(m => {
-      const t = new Date(m.time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const time = new Date(m.time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const isOnline = m.sessionId && onlineIds.has(m.sessionId);
+      const disabledClass = isOnline ? '' : 'disabled';
+      const disabledAttr = isOnline ? '' : 'disabled';
       return `
       <div class="message-admin-item">
         <div class="message-admin-content">
           <span class="message-admin-author">${m.user}</span>
-          <span class="message-admin-time">${t}</span>
+          <span class="message-admin-time">${time}</span>
+          ${isOnline ? '<span class="online-badge">●</span>' : '<span class="offline-badge">○</span>'}
           <p class="message-admin-text">${m.text}</p>
         </div>
         <div class="message-admin-actions">
-          <button class="btn-msg-action warn" onclick="warnUser('${m.user}')" title="Avertissement"><i class="fas fa-bullhorn"></i></button>
-          <button class="btn-msg-action kick" onclick="kickUser('${m.user}')" title="Kick"><i class="fas fa-shoe-prints"></i></button>
-          <button class="btn-msg-action ban" onclick="banUser('${m.user}')" title="Ban"><i class="fas fa-ban"></i></button>
-          <button class="btn-msg-action delete" onclick="deleteMessage(${m.id})" title="Supprimer"><i class="fas fa-trash"></i></button>
+          <button class="btn-msg-action warn ${disabledClass}" onclick="warnById(${m.sessionId})" ${disabledAttr} title="${t('admin.warnPrompt')}"><i class="fas fa-bullhorn"></i></button>
+          <button class="btn-msg-action kick ${disabledClass}" onclick="kickById(${m.sessionId})" ${disabledAttr} title="${t('admin.kickBtn')}"><i class="fas fa-shoe-prints"></i></button>
+          <button class="btn-msg-action ban" onclick="${isOnline ? `banById(${m.sessionId})` : `banUser('${m.user}')`}" title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
+          <button class="btn-msg-action delete" onclick="deleteMessage(${m.id})" title="Delete"><i class="fas fa-trash"></i></button>
         </div>
       </div>`;
     }).join('');
@@ -156,36 +199,85 @@ async function deleteMessage(id) {
 }
 
 async function warnUser(username) {
-  const message = prompt(`${t('admin.warnPrompt')} ${username} :`);
+  const message = prompt(t('admin.warnPrompt'));
   if (!message) return;
+  // Find online user ID
+  const res = await fetch('/api/admin/clients');
+  const clients = await res.json();
+  const client = clients.find(c => c.username === username);
+  if (!client) return;
   try {
     await fetch('/api/admin/warn', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, message })
+      body: JSON.stringify({ id: client.id, message })
     });
   } catch {}
 }
 
 async function kickUser(username) {
-  if (!confirm(`${t('admin.kickConfirm')} ${username} ?`)) return;
+  if (!confirm(t('admin.kickConfirm'))) return;
+  const res = await fetch('/api/admin/clients');
+  const clients = await res.json();
+  const client = clients.find(c => c.username === username);
+  if (!client) return;
   try {
     await fetch('/api/admin/kick-user', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username })
+      body: JSON.stringify({ id: client.id })
     });
     loadClients();
   } catch {}
 }
 
 async function banUser(username) {
-  if (!confirm(`${t('admin.banConfirm')} ${username} ?`)) return;
+  const reason = prompt(t('admin.banConfirm'));
+  if (!reason) return;
+  try {
+    await fetch('/api/admin/ban', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, reason })
+    });
+    loadClients();
+    loadBans();
+  } catch {}
+}
+
+// By session ID (from online user list)
+async function warnById(id) {
+  const message = prompt(t('admin.warnPrompt'));
+  if (!message) return;
+  try {
+    await fetch('/api/admin/warn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, message })
+    });
+  } catch {}
+}
+
+async function kickById(id) {
+  if (!confirm(t('admin.kickConfirm'))) return;
+  try {
+    await fetch('/api/admin/kick-user', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    loadClients();
+  } catch {}
+}
+
+async function banById(id) {
+  const reason = prompt(t('admin.banConfirm'));
+  if (!reason) return;
   try {
     await fetch('/api/admin/ban-user', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username })
+      body: JSON.stringify({ id, reason })
     });
     loadClients();
     loadBans();
@@ -205,17 +297,16 @@ async function loadBans() {
       return;
     }
 
-    list.innerHTML = entries.map((b, i) => `
+    list.innerHTML = entries.map(b => `
       <div class="ban-item">
         <div class="ban-info">
           <span class="ban-username"><i class="fas fa-user"></i> ${b.username}</span>
           <span class="ban-details">
-            <span class="ban-badge">IP: ${b.ip}</span>
-            ${b.fingerprint ? `<span class="ban-badge fp">FP: ${b.fingerprint.substring(0, 8)}...</span>` : ''}
+            <span class="ban-badge">${b.reason}</span>
           </span>
           <span class="ban-date">${new Date(b.date).toLocaleDateString()}</span>
         </div>
-        <button class="btn-unban" onclick="unbanEntry(${i})"><i class="fas fa-check"></i> ${t('admin.unbanBtn')}</button>
+        <button class="btn-unban" onclick="unbanEntry(${b.index})"><i class="fas fa-check"></i> ${t('admin.unbanBtn')}</button>
       </div>
     `).join('');
   } catch {}
@@ -276,58 +367,54 @@ document.getElementById('clearLogsBtn').onclick = async () => {
   } catch {}
 };
 
-// === Kick / Ban ===
-async function kickClient(id) {
-  try {
-    await fetch('/api/admin/kick', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id })
-    });
-    loadClients();
-  } catch {}
-}
-
-async function banClient(ip) {
-  try {
-    await fetch('/api/admin/ban', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip })
-    });
-    loadClients();
-    loadBans();
-  } catch {}
-}
-
-document.getElementById('banIpBtn').onclick = async () => {
-  const ip = document.getElementById('banIpInput').value.trim();
-  if (!ip) return;
-  try {
-    await fetch('/api/admin/ban', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip })
-    });
-    document.getElementById('banIpInput').value = '';
-    loadClients();
-    loadBans();
-  } catch {}
-};
-
 // Refresh buttons
 document.getElementById('refreshClients').onclick = loadClients;
 document.getElementById('refreshBans').onclick = loadBans;
 document.getElementById('refreshMessages').onclick = loadMessages;
 
-// Copy text to clipboard
-function copyText(text) {
-  navigator.clipboard.writeText(text).then(() => {
-    // Brief visual feedback could be added here
-  }).catch(() => {});
+// === Legal editing ===
+let legalData = {};
+let currentLegalTab = 'legalNotice';
+
+async function loadLegalData() {
+  try {
+    const res = await fetch('/api/legal');
+    legalData = await res.json();
+    document.getElementById('legalEditor').value = legalData[currentLegalTab] || '';
+  } catch {}
 }
 
-// Auto-refresh every 10s
+function showLegalTab(key) {
+  currentLegalTab = key;
+  document.querySelectorAll('.legal-tab').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('legalEditor').value = legalData[key] || '';
+  document.getElementById('legalSaveStatus').textContent = '';
+}
+
+document.getElementById('saveLegalBtn').onclick = async () => {
+  const value = document.getElementById('legalEditor').value;
+  legalData[currentLegalTab] = value;
+  try {
+    await fetch('/api/admin/legal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ [currentLegalTab]: value })
+    });
+    document.getElementById('legalSaveStatus').textContent = '✓';
+    setTimeout(() => document.getElementById('legalSaveStatus').textContent = '', 3000);
+  } catch {}
+};
+
+// Load legal on login
+const origLoadClients = loadClients;
+loadClients = async function() {
+  await origLoadClients();
+  if (adminLoggedIn && !legalData.legalNotice && legalData.legalNotice !== '') loadLegalData();
+};
+loadLegalData();
+
+// Auto-refresh
 setInterval(() => {
   if (adminLoggedIn) {
     loadClients();

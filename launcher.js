@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * MtneChat Launcher
- * Compilé en .exe avec pkg
+ * OpenSourceChat Launcher
  */
 
 const path = require('path');
@@ -60,7 +59,7 @@ function banner() {
   console.clear();
   console.log(colors.cyan + colors.bright);
   console.log('  ╔══════════════════════════════════════════╗');
-  console.log('  ║           MtneChat Server                ║');
+  console.log('  ║         OpenSourceChat Server             ║');
   console.log('  ╚══════════════════════════════════════════╝');
   console.log(colors.reset);
   console.log('');
@@ -113,19 +112,14 @@ async function main() {
         res.on('end', () => {
           try {
             const clients = JSON.parse(data);
-            const uniqueMap = new Map();
-            clients.forEach(c => {
-              if (!uniqueMap.has(c.ip)) uniqueMap.set(c.ip, c);
-            });
-            const unique = Array.from(uniqueMap.values());
-            const display = JSON.stringify(unique);
+            const display = JSON.stringify(clients);
             if (display !== lastDisplay) {
               lastDisplay = display;
               console.log('');
-              log(colors.green, '[USERS]', `${unique.length} user(s) connected:`);
-              if (unique.length > 0) {
-                unique.forEach(c => {
-                  console.log(`         ${colors.cyan}#${c.id}${colors.reset} ${c.username} ${colors.dim}(${c.ip})${colors.reset}`);
+              log(colors.green, '[USERS]', `${clients.length} user(s) connected:`);
+              if (clients.length > 0) {
+                clients.forEach(c => {
+                  console.log(`         ${colors.cyan}#${c.id}${colors.reset} ${c.username}`);
                 });
               } else {
                 console.log(`         ${colors.dim}No users${colors.reset}`);
@@ -160,19 +154,14 @@ async function main() {
             res.on('end', () => {
               try {
                 const clients = JSON.parse(data);
-                const uniqueMap = new Map();
-                clients.forEach(c => {
-                  if (!uniqueMap.has(c.ip)) uniqueMap.set(c.ip, c);
-                });
-                const unique = Array.from(uniqueMap.values());
-                const display = JSON.stringify(unique);
+                const display = JSON.stringify(clients);
                 if (display !== lastDisplay) {
                   lastDisplay = display;
                   console.log('');
-                  log(colors.green, '[USERS]', `${unique.length} user(s) connected:`);
-                  if (unique.length > 0) {
-                    unique.forEach(c => {
-                      console.log(`         ${colors.cyan}#${c.id}${colors.reset} ${c.username} ${colors.dim}(${c.ip})${colors.reset}`);
+                  log(colors.green, '[USERS]', `${clients.length} user(s) connected:`);
+                  if (clients.length > 0) {
+                    clients.forEach(c => {
+                      console.log(`         ${colors.cyan}#${c.id}${colors.reset} ${c.username}`);
                     });
                   } else {
                     console.log(`         ${colors.dim}No users${colors.reset}`);

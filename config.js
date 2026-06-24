@@ -1,8 +1,8 @@
 // ╔══════════════════════════════════════════════════════════════╗
-// ║              OpenChat — Configuration                        ║
+// ║              OpenSourceChat — Configuration                  ║
 // ╠══════════════════════════════════════════════════════════════╣
 // ║  Edit this file and type "reload" in the console to apply.   ║
-// ║  No need to rebuild the exe.                                 ║
+// ║  No need to rebuild anything.                                ║
 // ╚══════════════════════════════════════════════════════════════╝
 
 module.exports = {
@@ -28,8 +28,43 @@ module.exports = {
   ADMIN_BLOCK_DURATION_MS: 300000, // Lockout duration (ms). 300000 = 5 minutes
 
   // ─── Display ───────────────────────────────────────────────
-  SERVER_NAME: 'OpenChat',         // Name displayed in the UI
+  SERVER_NAME: 'OpenSourceChat',   // Name displayed in the UI
   VERSION: '0.0.5',                // Version (shown in credits & docs)
   LANG: 'fr',                      // Language: 'fr' or 'en'
+
+  // ─── Appearance / Theme ────────────────────────────────────
+  // Change colors to customize the look. Use any CSS color value.
+  THEME: {
+    primary: '#6c5ce7',            // Buttons, active elements
+    primaryDark: '#5a4bd1',        // Button hover
+    accent: '#00d2d3',             // Highlights, links, username colors
+    bgDark: '#1a1a2e',            // Main background
+    bgSidebar: '#16213e',          // Sidebar background
+    bgMain: '#0f3460',             // Chat area background
+    bgCard: '#1a1a2e',             // Cards, modals
+    text: '#e0e0e0',               // Main text color
+    textMuted: '#a0a0b0',          // Secondary text
+    danger: '#ff6b6b',             // Ban, delete, errors
+    success: '#51cf66',            // Online, success
+    border: 'rgba(255, 255, 255, 0.08)', // Border color
+  },
+
+  // ─── Credits page ──────────────────────────────────────────
+  CREDITS: {
+    enabled: true,                 // Show credits tab (true/false)
+    showTechs: true,               // Show technology badges
+    showVersion: true,             // Show version number
+    customMessage: '',             // Custom message below credits (leave empty to hide)
+    showGithubLink: true,          // Show link to the GitHub repo
+    githubRepo: 'https://github.com/hugomoulis/OpenSourceChat', // Repo URL
+  },
+
+  // ─── Features toggle ───────────────────────────────────────
+  FEATURES: {
+    showLegal: true,               // Show legal tab in sidebar
+    showSettings: true,            // Show settings tab in sidebar
+    showOnlineCount: true,         // Show online counter in sidebar
+    allowUsernameChange: true,     // Allow users to change their username
+  },
 
 };

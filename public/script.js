@@ -74,6 +74,12 @@ document.getElementById('navCredits').onclick = () => {
   document.getElementById('navCredits').classList.add('active');
   document.getElementById('sidebar').classList.remove('open');
 };
+document.getElementById('navLegal').onclick = () => {
+  showTab('legal');
+  document.getElementById('navLegal').classList.add('active');
+  document.getElementById('sidebar').classList.remove('open');
+  loadLegalContent();
+};
 
 // === Settings: Change username ===
 document.getElementById('changeUsernameBtn').onclick = changeUsername;
@@ -260,6 +266,7 @@ function sendMessage() {
 document.getElementById('menuToggle').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('menuToggle2').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('menuToggle3').onclick = () => document.getElementById('sidebar').classList.toggle('open');
+document.getElementById('menuToggle4').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 
 // Close sidebar when clicking outside on mobile
 document.addEventListener('click', (e) => {
@@ -269,14 +276,113 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// === Load server config (name, version, limits) ===
+// === Legal content ===
+let currentLegalKey = 'legalNotice';
+
+async function loadLegalContent() {
+  try {
+    const res = await fetch('/legal.json?' + Date.now());
+    if (!res.ok) return;
+    const legalData = await res.json();
+    const content = legalData[currentLegalKey];
+    const el = document.getElementById('legalContent');
+    if (content) {
+      if (typeof marked !== 'undefined' && marked.parse) {
+        el.innerHTML = marked.parse(content);
+      } else {
+        el.textContent = content;
+      }
+      el.style.fontStyle = 'normal';
+    } else {
+      el.textContent = t('legal.empty');
+      el.style.fontStyle = 'italic';
+    }
+  } catch (e) {
+    console.error('Legal load error:', e);
+  }
+}
+
+// Legal tabs
+document.getElementById('legalTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('.legal-tab');
+  if (!btn) return;
+  document.querySelectorAll('#legalTabs .legal-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentLegalKey = btn.dataset.key;
+  loadLegalContent();
+});
+
+// === Load server config (name, version, limits, theme, features) ===
 (async function loadConfig() {
   try {
     const res = await fetch('/api/config');
     const config = await res.json();
-    // Mettre à jour tous les éléments avec le nom du serveur
+
+    // Server name & version
     document.querySelectorAll('.server-name').forEach(el => el.textContent = config.serverName);
     document.querySelectorAll('.server-version').forEach(el => el.textContent = config.version);
     document.title = config.serverName;
+
+    // Apply theme
+    if (config.theme) {
+      const root = document.documentElement;
+      const t = config.theme;
+      if (t.primary) root.style.setProperty('--primary', t.primary);
+      if (t.primaryDark) root.style.setProperty('--primary-dark', t.primaryDark);
+      if (t.accent) root.style.setProperty('--accent', t.accent);
+      if (t.bgDark) root.style.setProperty('--bg-dark', t.bgDark);
+      if (t.bgSidebar) root.style.setProperty('--bg-sidebar', t.bgSidebar);
+      if (t.bgMain) root.style.setProperty('--bg-main', t.bgMain);
+      if (t.bgCard) root.style.setProperty('--bg-card', t.bgCard);
+      if (t.text) root.style.setProperty('--text', t.text);
+      if (t.textMuted) root.style.setProperty('--text-muted', t.textMuted);
+      if (t.danger) root.style.setProperty('--danger', t.danger);
+      if (t.success) root.style.setProperty('--success', t.success);
+      if (t.border) root.style.setProperty('--border', t.border);
+    }
+
+    // Features toggle
+    if (config.features) {
+      if (!config.features.showLegal) {
+        const btn = document.getElementById('navLegal');
+        if (btn) btn.style.display = 'none';
+      }
+      if (!config.features.showSettings) {
+        const btn = document.getElementById('navSettings');
+        if (btn) btn.style.display = 'none';
+      }
+      if (!config.features.showOnlineCount) {
+        const el = document.querySelector('.sidebar-info');
+        if (el) el.style.display = 'none';
+      }
+    }
+
+    // Credits
+    if (config.credits) {
+      if (!config.credits.enabled) {
+        const btn = document.getElementById('navCredits');
+        if (btn) btn.style.display = 'none';
+      } else {
+        if (!config.credits.showTechs) {
+          const techs = document.querySelector('.credits-techs');
+          if (techs) techs.style.display = 'none';
+        }
+        if (!config.credits.showVersion) {
+          const ver = document.querySelector('.credits-version');
+          if (ver) ver.style.display = 'none';
+        }
+        if (config.credits.showGithubLink && config.credits.githubRepo) {
+          const link = document.getElementById('creditsGithubLink');
+          if (link) link.href = config.credits.githubRepo;
+        } else {
+          const gh = document.getElementById('creditsGithub');
+          if (gh) gh.style.display = 'none';
+        }
+        if (config.credits.customMessage) {
+          const custom = document.getElementById('creditsCustom');
+          if (custom) { custom.textContent = config.credits.customMessage; custom.style.display = 'block'; }
+        }
+      }
+    }
   } catch {}
 })();

@@ -13,7 +13,7 @@ const crypto = require('crypto');
 // ║  Changes take effect after typing "reload" in the console    ║
 // ╚══════════════════════════════════════════════════════════════╝
 
-const BASE_DIR = process.pkg ? path.dirname(process.execPath) : __dirname;
+const BASE_DIR = __dirname;
 const CONFIG_FILE = path.join(BASE_DIR, 'config.js');
 
 // Default config
@@ -28,7 +28,7 @@ const DEFAULTS = {
   KICK_DURATION_MS: 15000,
   ADMIN_MAX_ATTEMPTS: 5,
   ADMIN_BLOCK_DURATION_MS: 300000,
-  SERVER_NAME: 'OpenChat',
+  SERVER_NAME: 'OpenSourceChat',
   VERSION: '0.0.5',
   LANG: 'fr',
 };
@@ -83,12 +83,13 @@ function normalizeIp(raw) {
   return ip;
 }
 
-// Hash IP for storage (logs, history)
-function hashIp(ip) {
-  return crypto.createHash('sha256').update(ip + '_openchat_salt').digest('hex').substring(0, 12);
+// Hash function for IPs and fingerprints — NEVER store or expose raw values
+function hashValue(value) {
+  if (!value) return null;
+  return crypto.createHash('sha256').update(value + '_osc_privacy_salt_2026').digest('hex').substring(0, 16);
 }
 
-// === Ban system (unified: IP + fingerprint + username) ===
+// === Ban system (stores ONLY hashed values + metadata) ===
 const BANS_JSON_FILE = path.join(BASE_DIR, 'bans.json');
 
 function loadBanEntries() {
@@ -104,18 +105,34 @@ function saveBanEntries() {
   fs.writeFileSync(BANS_JSON_FILE, JSON.stringify(banEntries, null, 2), 'utf8');
 }
 
-// Each ban entry: { ip, fingerprint, username, date }
+// Each ban entry: { ipHash, fpHash, username, reason, date }
+// NO raw IP or fingerprint stored anywhere
 const banEntries = loadBanEntries();
 
-// Quick lookup sets for performance
-function getBannedIps() { return new Set(banEntries.map(b => b.ip).filter(Boolean)); }
-function getBannedFps() { return new Set(banEntries.map(b => b.fingerprint).filter(Boolean)); }
+function isIpBanned(ip) {
+  const h = hashValue(ip);
+  return banEntries.some(b => b.ipHash === h);
+}
 
-function addBanEntry(ip, fingerprint, username) {
+function isFpBanned(fp) {
+  if (!fp) return false;
+  const h = hashValue(fp);
+  return banEntries.some(b => b.fpHash === h);
+}
+
+function addBanEntry(ip, fingerprint, username, reason) {
+  const ipHash = hashValue(ip);
+  const fpHash = hashValue(fingerprint);
   // Don't duplicate
-  const exists = banEntries.find(b => b.ip === ip && b.fingerprint === fingerprint);
+  const exists = banEntries.find(b => b.ipHash === ipHash);
   if (exists) return;
-  banEntries.push({ ip, fingerprint: fingerprint || null, username: username || 'Unknown', date: new Date().toISOString() });
+  banEntries.push({
+    ipHash,
+    fpHash,
+    username: username || 'Unknown',
+    reason: reason || '',
+    date: new Date().toISOString()
+  });
   saveBanEntries();
 }
 
@@ -128,6 +145,40 @@ function removeBanEntry(index) {
 
 if (!fs.existsSync(LOG_FILE)) fs.writeFileSync(LOG_FILE, '', 'utf8');
 if (!fs.existsSync(CONNECTION_FILE)) fs.writeFileSync(CONNECTION_FILE, '', 'utf8');
+
+// === IP Tracking (usernames history per hashed IP) ===
+const IP_TRACKING_FILE = path.join(BASE_DIR, 'ip_tracking.json');
+
+function loadIpTracking() {
+  try {
+    if (fs.existsSync(IP_TRACKING_FILE)) {
+      return JSON.parse(fs.readFileSync(IP_TRACKING_FILE, 'utf8'));
+    }
+  } catch {}
+  return {};
+}
+
+function saveIpTracking() {
+  try { fs.writeFileSync(IP_TRACKING_FILE, JSON.stringify(ipTracking, null, 2), 'utf8'); } catch {}
+}
+
+// Format: { "hashedIp": { usernames: [...], lastSeen: "ISO" } }
+// NO raw IPs stored
+const ipTracking = loadIpTracking();
+
+function trackUser(ip, username) {
+  const h = hashValue(ip);
+  if (!ipTracking[h]) {
+    ipTracking[h] = { usernames: [], lastSeen: null };
+  }
+  const entry = ipTracking[h];
+  if (username && !entry.usernames.includes(username)) {
+    entry.usernames.push(username);
+  }
+  entry.lastSeen = new Date().toISOString();
+  saveIpTracking();
+}
+
 const clientsInfo = new Map();
 const kickedIps = new Set();
 let clientIdCounter = 1;
@@ -165,7 +216,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net"],
       scriptSrcAttr: ["'unsafe-inline'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com"],
       fontSrc: ["'self'", "https://cdnjs.cloudflare.com"],
@@ -175,6 +226,55 @@ app.use(helmet({
   },
   crossOriginEmbedderPolicy: false,
 }));
+
+// === Rate Limiting & Flood Protection ===
+
+// Max WebSocket connections per IP
+const MAX_WS_PER_IP = 3;
+// Max connection attempts per IP per minute
+const MAX_CONNECT_PER_MIN = 10;
+// Auto-ban threshold (too many violations)
+const FLOOD_BAN_THRESHOLD = 20;
+
+const wsConnectionCount = new Map();  // IP -> count of open WS
+const wsConnectAttempts = new Map();  // IP -> { count, resetAt }
+const floodViolations = new Map();    // IP -> violation count
+
+function checkWsRateLimit(ip) {
+  const now = Date.now();
+  const record = wsConnectAttempts.get(ip) || { count: 0, resetAt: now + 60000 };
+  
+  // Reset counter every minute
+  if (now > record.resetAt) {
+    record.count = 0;
+    record.resetAt = now + 60000;
+  }
+  
+  record.count++;
+  wsConnectAttempts.set(ip, record);
+  
+  if (record.count > MAX_CONNECT_PER_MIN) {
+    recordFloodViolation(ip);
+    return false;
+  }
+  return true;
+}
+
+function checkWsConnectionLimit(ip) {
+  const count = wsConnectionCount.get(ip) || 0;
+  return count < MAX_WS_PER_IP;
+}
+
+function recordFloodViolation(ip) {
+  const count = (floodViolations.get(ip) || 0) + 1;
+  floodViolations.set(ip, count);
+  if (count >= FLOOD_BAN_THRESHOLD) {
+    // Auto-ban for flooding
+    addBanEntry(ip, null, '[AUTO-BAN] Flood detected');
+    floodViolations.delete(ip);
+    console.log(`[SECURITY] Auto-banned ${ip} for flooding`);
+  }
+}
 
 // Admin login rate limiter (anti-bruteforce)
 const loginAttempts = new Map(); // IP -> { count, blockedUntil }
@@ -207,13 +307,26 @@ function generateToken() {
   return crypto.randomBytes(32).toString('hex');
 }
 
+// Limit request body size (anti-payload bomb)
+app.use(express.json({ limit: '10kb' }));
+
 // Disable cache for static files
 app.use(express.static(PUBLIC_DIR, { etag: false, lastModified: false, setHeaders: (res) => { res.setHeader('Cache-Control', 'no-store'); } }));
-app.use(express.json());
 
 // === Pages ===
 app.get('/admin', (_, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 app.get('/admin/docs', (_, res) => res.sendFile(path.join(PUBLIC_DIR, 'docs.html')));
+
+// Dynamic sitemap
+app.get('/sitemap.xml', (req, res) => {
+  const base = `${req.protocol}://${req.get('host')}`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${base}/</loc><priority>1.0</priority></url>
+  <url><loc>${base}/legal</loc><priority>0.3</priority></url>
+</urlset>`;
+  res.type('application/xml').send(xml);
+});
 
 // === Public API ===
 app.get('/api/config', (_, res) => {
@@ -225,6 +338,9 @@ app.get('/api/config', (_, res) => {
     minUsernameLength: CONFIG.MIN_USERNAME_LENGTH,
     maxUsernameLength: CONFIG.MAX_USERNAME_LENGTH,
     rateLimitMs: CONFIG.RATE_LIMIT_MS,
+    theme: CONFIG.THEME || {},
+    credits: CONFIG.CREDITS || { enabled: true, showTechs: true, showVersion: true, customMessage: '', showGithubLink: true, githubRepo: '' },
+    features: CONFIG.FEATURES || { showLegal: true, showSettings: true, showOnlineCount: true, allowUsernameChange: true },
   });
 });
 
@@ -248,36 +364,45 @@ app.post('/api/admin/login', (req, res) => {
 
 app.get('/api/admin/clients', (_, res) => {
   const clients = [];
-  clientsInfo.forEach(v => clients.push({ id: v.id, ip: v.ip, username: v.username || 'Anonymous', fingerprint: v.fingerprint || null }));
+  clientsInfo.forEach(v => clients.push({ id: v.id, username: v.username || 'Anonymous' }));
   res.json(clients);
 });
 
 app.post('/api/admin/ban', (req, res) => {
-  const { ip } = req.body;
-  if (!ip) return res.status(400).json({ error: 'IP required' });
-  // Find connected client info
-  let username = 'Unknown';
-  let fingerprint = null;
+  const { username, reason } = req.body;
+  if (!username) return res.status(400).json({ error: 'username required' });
+  if (!reason) return res.status(400).json({ error: 'reason required' });
+  let banned = false;
   wss.clients.forEach(c => {
     const info = clientsInfo.get(c);
-    if (info?.ip === ip) {
-      username = info.username;
-      fingerprint = info.fingerprint;
-    }
-  });
-  addBanEntry(ip, fingerprint, username);
-  // Kick connected clients with that IP
-  wss.clients.forEach(c => {
-    if (clientsInfo.get(c)?.ip === ip) {
+    if (info && info.username === username) {
+      addBanEntry(info.ip, info.fingerprint, username, reason);
       try {
         c.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
         setTimeout(() => c.close(4003, 'Banned'), 100);
       } catch {}
       clientsInfo.delete(c);
+      banned = true;
     }
   });
+  // Also ban from tracking if not online (ban offline user by pseudo)
+  if (!banned) {
+    // Search tracking for this username
+    for (const [hashedIp, data] of Object.entries(ipTracking)) {
+      if (data.usernames.includes(username)) {
+        // We can't get real IP from hash, but store the ban with hash
+        const exists = banEntries.find(b => b.ipHash === hashedIp);
+        if (!exists) {
+          banEntries.push({ ipHash: hashedIp, fpHash: null, username, reason, date: new Date().toISOString() });
+          saveBanEntries();
+          banned = true;
+        }
+        break;
+      }
+    }
+  }
   broadcastClientCount();
-  res.json({ success: true, message: `${username} banned` });
+  res.json({ success: banned, message: banned ? `${username} banned` : 'User not found' });
 });
 
 app.post('/api/admin/unban', (req, res) => {
@@ -318,7 +443,8 @@ app.post('/api/admin/clear-logs', (_, res) => {
 });
 
 app.get('/api/admin/bans', (_, res) => {
-  res.json(banEntries);
+  // Only expose username, reason, date — never IPs or fingerprints
+  res.json(banEntries.map((b, i) => ({ index: i, username: b.username, reason: b.reason || '', date: b.date })));
 });
 
 app.post('/api/admin/clear-chat', (_, res) => {
@@ -360,76 +486,132 @@ app.post('/api/admin/delete-message', (req, res) => {
   res.json({ success: true, message: `Message by ${deleted.user} deleted` });
 });
 
-// Send a warning/popup to a user by username
+// Send a warning to a user by session ID
 app.post('/api/admin/warn', (req, res) => {
-  const { username, message } = req.body;
-  if (!username || !message) return res.status(400).json({ error: 'username and message required' });
+  const { id, message } = req.body;
+  if (!id || !message) return res.status(400).json({ error: 'id and message required' });
   let sent = false;
   wss.clients.forEach(c => {
     const info = clientsInfo.get(c);
-    if (info && info.username === username) {
+    if (info && info.id === id) {
       c.send(JSON.stringify({ type: 'adminAlert', message }));
       sent = true;
     }
   });
-  res.json({ success: sent, message: sent ? `Warning sent to ${username}` : 'User not found' });
+  res.json({ success: sent, message: sent ? 'Warning sent' : 'User not online' });
 });
 
-// Ban by username (finds the IP)
-// Ban by username (finds the IP + fingerprint)
-app.post('/api/admin/ban-user', (req, res) => {
-  const { username } = req.body;
-  if (!username) return res.status(400).json({ error: 'username required' });
-  let banned = false;
-  let targetIp = null;
-  let targetFp = null;
-  wss.clients.forEach(c => {
-    const info = clientsInfo.get(c);
-    if (info && info.username === username) {
-      targetIp = info.ip;
-      targetFp = info.fingerprint;
-    }
-  });
-  if (targetIp) {
-    addBanEntry(targetIp, targetFp, username);
-    wss.clients.forEach(c => {
-      if (clientsInfo.get(c)?.ip === targetIp) {
-        try {
-          c.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
-          setTimeout(() => c.close(4003, 'Banned'), 100);
-        } catch {}
-        clientsInfo.delete(c);
-      }
-    });
-    broadcastClientCount();
-    banned = true;
-  }
-  res.json({ success: banned, message: banned ? `${username} banned (IP + fingerprint)` : 'User not found/not connected' });
-});
-
-// Kick by username
+// Kick by session ID (uses IP/FP internally)
 app.post('/api/admin/kick-user', (req, res) => {
-  const { username } = req.body;
-  if (!username) return res.status(400).json({ error: 'username required' });
+  const { id } = req.body;
+  if (!id) return res.status(400).json({ error: 'id required' });
   let kicked = false;
   wss.clients.forEach(c => {
     const info = clientsInfo.get(c);
-    if (info && info.username === username) {
-      const ip = info.ip;
+    if (info && info.id === id) {
       try {
         c.send(JSON.stringify({ type: 'kicked', message: msg('kicked', CONFIG.KICK_DURATION_MS / 1000) }));
         c.close(4002, 'Kicked');
       } catch {}
-      if (ip) {
-        kickedIps.add(ip);
-        setTimeout(() => kickedIps.delete(ip), CONFIG.KICK_DURATION_MS);
-      }
+      kickedIps.add(info.ip);
+      setTimeout(() => kickedIps.delete(info.ip), CONFIG.KICK_DURATION_MS);
       clientsInfo.delete(c);
       kicked = true;
     }
   });
   broadcastClientCount();
-  res.json({ success: kicked, message: kicked ? `${username} kicked` : 'User not found/not connected' });
+  res.json({ success: kicked, message: kicked ? 'User kicked' : 'User not online' });
+});
+
+// Ban by session ID (with reason) — bans IP+FP hash internally
+app.post('/api/admin/ban-user', (req, res) => {
+  const { id, reason } = req.body;
+  if (!id) return res.status(400).json({ error: 'id required' });
+  if (!reason) return res.status(400).json({ error: 'reason required' });
+  let banned = false;
+  let username = 'Unknown';
+  wss.clients.forEach(c => {
+    const info = clientsInfo.get(c);
+    if (info && info.id === id) {
+      username = info.username;
+      addBanEntry(info.ip, info.fingerprint, username, reason);
+      try {
+        c.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
+        setTimeout(() => c.close(4003, 'Banned'), 100);
+      } catch {}
+      clientsInfo.delete(c);
+      banned = true;
+    }
+  });
+  broadcastClientCount();
+  res.json({ success: banned, message: banned ? `${username} banned` : 'User not online' });
+});
+
+// Get user tracking (only usernames and online status — no IPs exposed)
+app.get('/api/admin/ip-tracking', (_, res) => {
+  // Build set of hashed IPs that are currently online
+  const onlineIpHashes = new Set();
+  clientsInfo.forEach(v => onlineIpHashes.add(hashValue(v.ip)));
+  
+  const result = Object.entries(ipTracking).map(([ipHash, data]) => ({
+    usernames: data.usernames || [],
+    lastSeen: data.lastSeen,
+    online: onlineIpHashes.has(ipHash),
+  }));
+  result.sort((a, b) => {
+    if (a.online && !b.online) return -1;
+    if (!a.online && b.online) return 1;
+    return new Date(b.lastSeen) - new Date(a.lastSeen);
+  });
+  res.json(result);
+});
+
+// Admin notes by username (not IP)
+app.post('/api/admin/note', (req, res) => {
+  const { username, note } = req.body;
+  if (!username) return res.status(400).json({ error: 'username required' });
+  // Find the tracking entry for this username
+  for (const [hash, data] of Object.entries(ipTracking)) {
+    if (data.usernames.includes(username)) {
+      data.notes = note || '';
+      saveIpTracking();
+      return res.json({ success: true });
+    }
+  }
+  res.status(404).json({ error: 'User not found in tracking' });
+});
+
+// === Legal pages (editable by admin) ===
+const LEGAL_FILE = path.join(PUBLIC_DIR, 'legal.json');
+
+function loadLegal() {
+  try {
+    if (fs.existsSync(LEGAL_FILE)) {
+      return JSON.parse(fs.readFileSync(LEGAL_FILE, 'utf8'));
+    }
+  } catch {}
+  return { legalNotice: '', privacyPolicy: '', terms: '', chatRules: '' };
+}
+
+function saveLegal(data) {
+  fs.writeFileSync(LEGAL_FILE, JSON.stringify(data, null, 2), 'utf8');
+}
+
+app.get('/legal', (_, res) => res.sendFile(path.join(PUBLIC_DIR, 'legal.html')));
+
+app.get('/api/legal', (_, res) => {
+  res.json(loadLegal());
+});
+
+app.post('/api/admin/legal', (req, res) => {
+  const { legalNotice, privacyPolicy, terms, chatRules } = req.body;
+  const data = loadLegal();
+  if (legalNotice !== undefined) data.legalNotice = legalNotice;
+  if (privacyPolicy !== undefined) data.privacyPolicy = privacyPolicy;
+  if (terms !== undefined) data.terms = terms;
+  if (chatRules !== undefined) data.chatRules = chatRules;
+  saveLegal(data);
+  res.json({ success: true });
 });
 
 // === Error pages ===
@@ -468,14 +650,35 @@ wss.on('connection', (ws, req) => {
   const forwarded = req.headers['x-forwarded-for'];
   const rawIp = forwarded ? forwarded.split(',')[0].trim() : req.socket.remoteAddress;
   const ip = normalizeIp(rawIp);
-  if (getBannedIps().has(ip)) {
+
+  // === Connection security checks ===
+  
+  // Rate limit: too many connections per minute
+  if (!checkWsRateLimit(ip)) {
+    ws.close(4429, 'Too many connections');
+    return;
+  }
+
+  // Connection limit per IP
+  if (!checkWsConnectionLimit(ip)) {
+    ws.close(4429, 'Too many simultaneous connections');
+    return;
+  }
+
+  // Track connection count
+  wsConnectionCount.set(ip, (wsConnectionCount.get(ip) || 0) + 1);
+
+  // Ban check
+  if (isIpBanned(ip)) {
     ws.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
     setTimeout(() => ws.close(1008, 'Banned'), 100);
+    wsConnectionCount.set(ip, (wsConnectionCount.get(ip) || 1) - 1);
     return;
   }
   if (kickedIps.has(ip)) {
     ws.send(JSON.stringify({ type: 'kicked', message: msg('kickedShort') }));
     setTimeout(() => ws.close(4002, 'Kicked'), 100);
+    wsConnectionCount.set(ip, (wsConnectionCount.get(ip) || 1) - 1);
     return;
   }
 
@@ -487,7 +690,16 @@ wss.on('connection', (ws, req) => {
 
   ws.on('message', raw => {
     try {
+      // Reject oversized payloads (max 2KB)
+      if (raw.length > 2048) {
+        recordFloodViolation(ip);
+        return;
+      }
+
       const msg = JSON.parse(raw);
+
+      // Only allow known message types
+      if (!msg?.type || !['setUsername', 'message'].includes(msg.type)) return;
 
       if (msg?.type === 'setUsername') {
         const name = (msg.user || '').trim();
@@ -497,13 +709,14 @@ wss.on('connection', (ws, req) => {
           id = clientIdCounter++;
           const fp = msg.fingerprint || null;
           // Check if fingerprint is banned
-          if (fp && getBannedFps().has(fp)) {
+          if (fp && isFpBanned(fp)) {
             ws.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
             setTimeout(() => ws.close(1008, 'Banned'), 100);
             return;
           }
           clientsInfo.set(ws, { id, ip, username: sanitize(name), fingerprint: fp });
-          appendConnection(`[${new Date().toISOString()}] CONNECT #${id} ${name} IP=${hashIp(ip)}`);
+          trackUser(ip, name);
+          appendConnection(`[${new Date().toISOString()}] CONNECT #${id} ${name} IP=${hashValue(ip)}`);
           registered = true;
 
           // Send message history
@@ -520,6 +733,7 @@ wss.on('connection', (ws, req) => {
           // Username change
           const info = clientsInfo.get(ws);
           if (info) info.username = sanitize(name);
+          trackUser(ip, name);
         }
         return;
       }
@@ -536,7 +750,15 @@ wss.on('connection', (ws, req) => {
 
         const last = ws.lastMsgTime || 0;
         const now = Date.now();
-        if (now - last < CONFIG.RATE_LIMIT_MS) return;
+        if (now - last < CONFIG.RATE_LIMIT_MS) {
+          // Rate limit violation - count it
+          ws.rateLimitViolations = (ws.rateLimitViolations || 0) + 1;
+          if (ws.rateLimitViolations > 10) {
+            recordFloodViolation(ip);
+            ws.close(4429, 'Flood');
+          }
+          return;
+        }
         ws.lastMsgTime = now;
 
         const time = new Date().toISOString();
@@ -547,8 +769,8 @@ wss.on('connection', (ws, req) => {
         const info = clientsInfo.get(ws);
         if (info) info.username = msg.user || 'Anonymous';
 
-        appendLog(`[${time}] ${user} (IP=${hashIp(ip)}): ${sanitizedText}`);
-        const payload = { type: 'message', id: msgId, user, text: sanitizedText, time, ip: hashIp(ip) };
+        appendLog(`[${time}] ${user}: ${sanitizedText}`);
+        const payload = { type: 'message', id: msgId, user, text: sanitizedText, time, sessionId: id };
         messageHistory.push(payload);
         if (messageHistory.length > CONFIG.MAX_HISTORY) messageHistory.shift();
         saveHistory();
@@ -558,8 +780,13 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', () => {
+    // Decrement connection count
+    const count = wsConnectionCount.get(ip) || 1;
+    if (count <= 1) wsConnectionCount.delete(ip);
+    else wsConnectionCount.set(ip, count - 1);
+
     if (registered) {
-      appendConnection(`[${new Date().toISOString()}] DISCONNECT #${id} IP=${hashIp(ip)}`);
+      appendConnection(`[${new Date().toISOString()}] DISCONNECT #${id} IP=${hashValue(ip)}`);
       clientsInfo.delete(ws);
       broadcastClientCount();
     }
