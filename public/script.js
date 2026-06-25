@@ -1,8 +1,9 @@
 // === Chat ===
 let ws;
 let isBanned = false;
-let historyLoaded = false;
+let historyLoaded = {};
 let username = '';
+let currentChannel = 'general';
 const messagesEl = document.getElementById('messages');
 const textEl = document.getElementById('text');
 const sendBtn = document.getElementById('send');
@@ -52,31 +53,28 @@ function submitUsername() {
 // === Tabs ===
 function showTab(tab) {
   document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   const target = document.getElementById('tab-' + tab);
   if (target) {
     target.style.display = 'flex';
   }
 }
 
-document.getElementById('navChat').onclick = () => {
-  showTab('chat');
-  document.getElementById('navChat').classList.add('active');
-  document.getElementById('sidebar').classList.remove('open');
-};
 document.getElementById('navSettings').onclick = () => {
-  showTab('settings');
+  document.querySelectorAll('.sidebar-nav .nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('navSettings').classList.add('active');
+  showTab('settings');
   document.getElementById('sidebar').classList.remove('open');
 };
 document.getElementById('navCredits').onclick = () => {
-  showTab('credits');
+  document.querySelectorAll('.sidebar-nav .nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('navCredits').classList.add('active');
+  showTab('credits');
   document.getElementById('sidebar').classList.remove('open');
 };
 document.getElementById('navLegal').onclick = () => {
-  showTab('legal');
+  document.querySelectorAll('.sidebar-nav .nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('navLegal').classList.add('active');
+  showTab('legal');
   document.getElementById('sidebar').classList.remove('open');
   loadLegalContent();
 };
@@ -131,12 +129,22 @@ function connect() {
   ws.onmessage = e => {
     try {
       const msg = JSON.parse(e.data);
-      if (msg.type === 'message') addChatMsg(msg.user, msg.text, msg.time, msg.id);
+      if (msg.type === 'message') {
+        if (msg.channel === currentChannel) addChatMsg(msg.user, msg.text, msg.time, msg.id, msg.color);
+      }
       if (msg.type === 'history') {
-        if (!historyLoaded) {
-          msg.messages.forEach(m => addChatMsg(m.user, m.text, m.time, m.id));
-          historyLoaded = true;
+        if (!historyLoaded[msg.channel]) {
+          if (msg.channel === currentChannel) {
+            msg.messages.forEach(m => addChatMsg(m.user, m.text, m.time, m.id, m.color));
+          }
+          historyLoaded[msg.channel] = true;
         }
+      }
+      if (msg.type === 'channelsList') {
+        renderChannels(msg.channels);
+      }
+      if (msg.type === 'channelsUpdated') {
+        renderChannels(msg.channels);
       }
       if (msg.type === 'clientCount') onlineCountEl.textContent = msg.count;
       if (msg.type === 'banned') {
@@ -163,8 +171,10 @@ function connect() {
         }, delay);
       }
       if (msg.type === 'chatCleared') {
-        messagesEl.innerHTML = '';
-        addSystemMsg(t('chat.chatCleared'));
+        if (!msg.channelId || msg.channelId === currentChannel) {
+          messagesEl.innerHTML = '';
+          addSystemMsg(t('chat.chatCleared'));
+        }
       }
       if (msg.type === 'chatLocked') {
         if (msg.locked) {
@@ -237,18 +247,33 @@ function addAdminAlert(text) {
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-function addChatMsg(user, text, time, msgId) {
+function addChatMsg(user, text, time, msgId, color) {
   const div = document.createElement('div');
   div.className = 'msg user';
   if (msgId) div.setAttribute('data-msg-id', msgId);
-  const t = time ? new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const timeStr = time ? new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const nameColor = color || 'var(--accent)';
   div.innerHTML = `
-    <div class="msg-author">${user}</div>
+    <div class="msg-author" style="color:${nameColor}">${user}</div>
     <div class="msg-text">${text}</div>
-    <div class="msg-time">${t}</div>
+    <div class="msg-time">${timeStr}</div>
   `;
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
+
+  // Send browser notification if not disabled and tab is not focused
+  if (user !== username && localStorage.getItem('osc_notif_disabled') !== 'true' && document.hidden) {
+    sendBrowserNotif(user, text);
+  }
+}
+
+function sendBrowserNotif(user, text) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    new Notification(user, { body: text, icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">💬</text></svg>' });
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission();
+  }
 }
 
 sendBtn.onclick = () => sendMessage();
@@ -258,8 +283,97 @@ function sendMessage() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   const text = textEl.value.trim();
   if (!text) return;
-  ws.send(JSON.stringify({ type: 'message', user: username, text }));
+  const color = localStorage.getItem('osc_nameColor') || '#00d2d3';
+  ws.send(JSON.stringify({ type: 'message', user: username, text, channel: currentChannel, color }));
   textEl.value = '';
+}
+
+// === User Preferences ===
+(function loadPreferences() {
+  const notifDisabled = localStorage.getItem('osc_notif_disabled') === 'true';
+  const fontSize = localStorage.getItem('osc_fontSize') || 'normal';
+  const nameColor = localStorage.getItem('osc_nameColor') || '#00d2d3';
+
+  document.getElementById('settingNotif').checked = notifDisabled;
+  document.getElementById('settingFontSize').value = fontSize;
+  document.getElementById('settingNameColor').value = nameColor;
+
+  // Request notification permission if not disabled
+  if (!notifDisabled && 'Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
+  applyPreferences();
+})();
+
+function applyPreferences() {
+  const fontSize = localStorage.getItem('osc_fontSize') || 'normal';
+  const container = document.querySelector('.app-container');
+
+  container.classList.remove('font-small', 'font-large');
+  if (fontSize === 'small') container.classList.add('font-small');
+  if (fontSize === 'large') container.classList.add('font-large');
+}
+
+document.getElementById('settingNotif').onchange = (e) => {
+  localStorage.setItem('osc_notif_disabled', e.target.checked);
+  showReloadNotice();
+};
+document.getElementById('settingFontSize').onchange = (e) => {
+  localStorage.setItem('osc_fontSize', e.target.value);
+  showReloadNotice();
+};
+document.getElementById('settingNameColor').oninput = (e) => {
+  localStorage.setItem('osc_nameColor', e.target.value);
+  showReloadNotice();
+};
+
+document.getElementById('resetSettingsBtn').onclick = () => {
+  localStorage.removeItem('osc_notif_disabled');
+  localStorage.removeItem('osc_fontSize');
+  localStorage.removeItem('osc_nameColor');
+  showReloadNotice();
+};
+
+function showReloadNotice() {
+  const existing = document.getElementById('reloadNotice');
+  if (existing) return;
+  const notice = document.createElement('div');
+  notice.id = 'reloadNotice';
+  notice.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--primary);color:white;padding:12px 24px;border-radius:10px;font-size:0.9rem;display:flex;align-items:center;gap:10px;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,0.3);';
+  notice.innerHTML = `<span>${t('settings.reloadNotice')}</span>`;
+  document.body.appendChild(notice);
+  setTimeout(() => location.reload(), 1500);
+}
+
+// === Channels ===
+function renderChannels(channelList) {
+  const container = document.getElementById('channelsList');
+  container.innerHTML = channelList.map(c => `
+    <button class="nav-btn ${c.id === currentChannel ? 'active' : ''}" data-channel="${c.id}" onclick="switchChannel('${c.id}')">
+      <i class="fas fa-message"></i> <span>${c.name}</span>
+    </button>
+  `).join('');
+}
+
+function switchChannel(channelId) {
+  currentChannel = channelId;
+  messagesEl.innerHTML = '';
+  historyLoaded[channelId] = false;
+  // Update active state — remove from ALL nav buttons
+  document.querySelectorAll('.sidebar-nav .nav-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.querySelector(`[data-channel="${channelId}"]`);
+  if (btn) btn.classList.add('active');
+  // Update header title
+  const channelName = btn ? btn.querySelector('span').textContent : channelId;
+  document.getElementById('chatTitle').textContent = channelName;
+  // Request history for this channel
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'joinChannel', channel: channelId }));
+  }
+  // Show chat tab
+  showTab('chat');
+  document.getElementById('sidebar').classList.remove('open');
 }
 
 // === Mobile menu ===

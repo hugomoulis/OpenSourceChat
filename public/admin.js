@@ -34,12 +34,13 @@ connectWs();
 document.getElementById('menuToggle').onclick = () => document.querySelector('.sidebar').classList.toggle('open');
 
 // === Navigation admin ===
-const sections = ['users', 'messages', 'bans', 'actions', 'legal'];
+const sections = ['users', 'messages', 'bans', 'actions', 'channels', 'legal'];
 const navBtns = {
   users: document.getElementById('navUsers'),
   messages: document.getElementById('navMessages'),
   bans: document.getElementById('navBans'),
   actions: document.getElementById('navActions'),
+  channels: document.getElementById('navChannels'),
   legal: document.getElementById('navLegal')
 };
 
@@ -66,7 +67,7 @@ async function adminLogin() {
   try {
     const res = await fetch('/api/admin/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ password })
     });
     const data = await res.json();
@@ -79,6 +80,7 @@ async function adminLogin() {
       loadBans();
       loadMessages();
       loadLockStatus();
+      loadAdminChannels();
     } else {
       errorEl.textContent = data.error || t('admin.loginError');
     }
@@ -92,8 +94,8 @@ async function loadClients() {
   if (!adminLoggedIn) return;
   try {
     const [clientsRes, trackingRes] = await Promise.all([
-      fetch('/api/admin/clients'),
-      fetch('/api/admin/ip-tracking')
+      fetch('/api/admin/clients', { headers: { 'X-Admin-Token': adminToken } }),
+      fetch('/api/admin/ip-tracking', { headers: { 'X-Admin-Token': adminToken } })
     ]);
     const clients = await clientsRes.json();
     const tracking = await trackingRes.json();
@@ -130,17 +132,18 @@ async function loadClients() {
     } else {
       offlineList.innerHTML = offlineEntries.map(e => {
         const lastName = e.usernames.slice(-1)[0] || '—';
+        const bannedBadge = e.banned ? '<span style="font-size:0.7rem;padding:2px 6px;border-radius:3px;background:rgba(255,107,107,0.15);color:var(--danger);margin-left:6px;">BANNED</span>' : '';
         return `
         <div class="client-item tracking-item">
           <div class="client-info">
-            <span class="client-name"><span class="offline-badge">○</span> ${lastName}</span>
+            <span class="client-name"><span class="offline-badge">○</span> ${lastName}${bannedBadge}</span>
             ${e.usernames.length > 1 ? `<span class="client-fp">${t('admin.allPseudos')} ${e.usernames.join(', ')}</span>` : ''}
             <span class="client-ip">${t('admin.lastSeen')} ${e.lastSeen ? new Date(e.lastSeen).toLocaleString() : '—'}</span>
           </div>
           <div class="client-actions">
             <button class="btn-msg-action warn disabled" disabled title="${t('admin.offline')}"><i class="fas fa-bullhorn"></i></button>
             <button class="btn-msg-action kick disabled" disabled title="${t('admin.offline')}"><i class="fas fa-shoe-prints"></i></button>
-            <button class="btn-msg-action ban" onclick="banUser('${lastName}')" title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
+            <button class="btn-msg-action ban ${e.banned ? 'disabled' : ''}" ${e.banned ? 'disabled' : `onclick="banUser('${lastName}')"`} title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
           </div>
         </div>`;
       }).join('');
@@ -152,12 +155,8 @@ async function loadClients() {
 async function loadMessages() {
   if (!adminLoggedIn) return;
   try {
-    const res = await fetch('/api/admin/messages');
+    const res = await fetch('/api/admin/messages', { headers: { 'X-Admin-Token': adminToken } });
     const messages = await res.json();
-    const clientsRes = await fetch('/api/admin/clients');
-    const clients = await clientsRes.json();
-    const onlineIds = new Set(clients.map(c => c.id));
-
     const list = document.getElementById('messagesList');
     if (messages.length === 0) {
       list.innerHTML = `<p class="no-data">${t('admin.noMessages')}</p>`;
@@ -165,7 +164,7 @@ async function loadMessages() {
     }
     list.innerHTML = messages.map(m => {
       const time = new Date(m.time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-      const isOnline = m.sessionId && onlineIds.has(m.sessionId);
+      const isOnline = m.online;
       const disabledClass = isOnline ? '' : 'disabled';
       const disabledAttr = isOnline ? '' : 'disabled';
       return `
@@ -173,6 +172,7 @@ async function loadMessages() {
         <div class="message-admin-content">
           <span class="message-admin-author">${m.user}</span>
           <span class="message-admin-time">${time}</span>
+          <span class="msg-channel-badge">#${m.channel || 'general'}</span>
           ${isOnline ? '<span class="online-badge">●</span>' : '<span class="offline-badge">○</span>'}
           <p class="message-admin-text">${m.text}</p>
         </div>
@@ -191,7 +191,7 @@ async function deleteMessage(id) {
   try {
     await fetch('/api/admin/delete-message', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ id })
     });
     loadMessages();
@@ -202,14 +202,14 @@ async function warnUser(username) {
   const message = prompt(t('admin.warnPrompt'));
   if (!message) return;
   // Find online user ID
-  const res = await fetch('/api/admin/clients');
+  const res = await fetch('/api/admin/clients', { headers: { 'X-Admin-Token': adminToken } });
   const clients = await res.json();
   const client = clients.find(c => c.username === username);
   if (!client) return;
   try {
     await fetch('/api/admin/warn', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ id: client.id, message })
     });
   } catch {}
@@ -217,14 +217,14 @@ async function warnUser(username) {
 
 async function kickUser(username) {
   if (!confirm(t('admin.kickConfirm'))) return;
-  const res = await fetch('/api/admin/clients');
+  const res = await fetch('/api/admin/clients', { headers: { 'X-Admin-Token': adminToken } });
   const clients = await res.json();
   const client = clients.find(c => c.username === username);
   if (!client) return;
   try {
     await fetch('/api/admin/kick-user', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ id: client.id })
     });
     loadClients();
@@ -237,7 +237,7 @@ async function banUser(username) {
   try {
     await fetch('/api/admin/ban', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ username, reason })
     });
     loadClients();
@@ -245,14 +245,14 @@ async function banUser(username) {
   } catch {}
 }
 
-// By session ID (from online user list)
 async function warnById(id) {
   const message = prompt(t('admin.warnPrompt'));
   if (!message) return;
+  // Try by ID first, fallback to nothing (user must be online)
   try {
     await fetch('/api/admin/warn', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ id, message })
     });
   } catch {}
@@ -263,7 +263,7 @@ async function kickById(id) {
   try {
     await fetch('/api/admin/kick-user', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ id })
     });
     loadClients();
@@ -276,7 +276,7 @@ async function banById(id) {
   try {
     await fetch('/api/admin/ban-user', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ id, reason })
     });
     loadClients();
@@ -288,7 +288,7 @@ async function banById(id) {
 async function loadBans() {
   if (!adminLoggedIn) return;
   try {
-    const res = await fetch('/api/admin/bans');
+    const res = await fetch('/api/admin/bans', { headers: { 'X-Admin-Token': adminToken } });
     const entries = await res.json();
     const list = document.getElementById('bansList');
 
@@ -316,7 +316,7 @@ async function unbanEntry(index) {
   try {
     await fetch('/api/admin/unban', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ index })
     });
     loadBans();
@@ -326,7 +326,7 @@ async function unbanEntry(index) {
 // === Actions ===
 async function loadLockStatus() {
   try {
-    const res = await fetch('/api/admin/lock-status');
+    const res = await fetch('/api/admin/lock-status', { headers: { 'X-Admin-Token': adminToken } });
     const data = await res.json();
     const statusEl = document.getElementById('lockStatus');
     if (data.locked) {
@@ -367,6 +367,51 @@ document.getElementById('clearLogsBtn').onclick = async () => {
   } catch {}
 };
 
+// === Channels ===
+async function loadAdminChannels() {
+  if (!adminLoggedIn) return;
+  try {
+    const res = await fetch('/api/channels', { headers: { 'X-Admin-Token': adminToken } });
+    const channels = await res.json();
+    const list = document.getElementById('adminChannelsList');
+    list.innerHTML = channels.map(c => `
+      <div class="client-item">
+        <div class="client-info">
+          <span class="client-name"><i class="fas fa-hashtag"></i> ${c.name}</span>
+          <span class="client-ip">${c.id}</span>
+        </div>
+        ${c.id !== 'general' ? `<button class="btn-msg-action delete" onclick="deleteChannel('${c.id}')"><i class="fas fa-trash"></i></button>` : ''}
+      </div>
+    `).join('');
+  } catch {}
+}
+
+document.getElementById('createChannelBtn').onclick = async () => {
+  const name = document.getElementById('newChannelInput').value.trim();
+  if (!name) return;
+  try {
+    await fetch('/api/admin/channels/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ name })
+    });
+    document.getElementById('newChannelInput').value = '';
+    loadAdminChannels();
+  } catch {}
+};
+
+async function deleteChannel(id) {
+  if (!confirm('Delete this channel and all its messages?')) return;
+  try {
+    await fetch('/api/admin/channels/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+      body: JSON.stringify({ id })
+    });
+    loadAdminChannels();
+  } catch {}
+}
+
 // Refresh buttons
 document.getElementById('refreshClients').onclick = loadClients;
 document.getElementById('refreshBans').onclick = loadBans;
@@ -398,7 +443,7 @@ document.getElementById('saveLegalBtn').onclick = async () => {
   try {
     await fetch('/api/admin/legal', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
       body: JSON.stringify({ [currentLegalTab]: value })
     });
     document.getElementById('legalSaveStatus').textContent = '✓';

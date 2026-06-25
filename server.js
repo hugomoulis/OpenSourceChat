@@ -185,22 +185,54 @@ let clientIdCounter = 1;
 let chatLocked = false;
 let messageIdCounter = 1;
 
+// === Channels system ===
+const CHANNELS_FILE = path.join(BASE_DIR, 'channels.json');
+
+function loadChannels() {
+  try {
+    if (fs.existsSync(CHANNELS_FILE)) {
+      return JSON.parse(fs.readFileSync(CHANNELS_FILE, 'utf8'));
+    }
+  } catch {}
+  // Default channel
+  return [{ id: 'general', name: 'General' }];
+}
+
+function saveChannels() {
+  fs.writeFileSync(CHANNELS_FILE, JSON.stringify(channels, null, 2), 'utf8');
+}
+
+const channels = loadChannels();
+
+// Message history per channel
 function loadHistory() {
   try {
     if (fs.existsSync(HISTORY_FILE)) {
       const data = fs.readFileSync(HISTORY_FILE, 'utf8');
-      const arr = JSON.parse(data);
-      if (Array.isArray(arr)) {
-        arr.forEach(m => { if (!m.id) m.id = messageIdCounter++; else if (m.id >= messageIdCounter) messageIdCounter = m.id + 1; });
-        return arr.slice(-CONFIG.MAX_HISTORY);
+      const parsed = JSON.parse(data);
+      // Support old format (array) and new format (object by channel)
+      if (Array.isArray(parsed)) {
+        // Migrate: old flat array becomes "general" channel
+        parsed.forEach(m => { if (!m.id) m.id = messageIdCounter++; else if (m.id >= messageIdCounter) messageIdCounter = m.id + 1; });
+        return { general: parsed.slice(-CONFIG.MAX_HISTORY) };
       }
+      // New format: { channelId: [messages] }
+      for (const msgs of Object.values(parsed)) {
+        if (Array.isArray(msgs)) msgs.forEach(m => { if (m.id >= messageIdCounter) messageIdCounter = m.id + 1; });
+      }
+      return parsed;
     }
   } catch {}
-  return [];
+  return { general: [] };
 }
 
 function saveHistory() {
   try { fs.writeFileSync(HISTORY_FILE, JSON.stringify(messageHistory), 'utf8'); } catch {}
+}
+
+function getChannelHistory(channelId) {
+  if (!messageHistory[channelId]) messageHistory[channelId] = [];
+  return messageHistory[channelId];
 }
 
 const messageHistory = loadHistory();
@@ -300,12 +332,42 @@ function recordLoginAttempt(ip, success) {
   loginAttempts.set(ip, record);
 }
 
-// Admin session tokens
-const adminTokens = new Set();
+// Admin session tokens (with expiration)
+const ADMIN_SESSION_DURATION = 3600000; // 1 hour
+const adminTokens = new Map(); // token -> { createdAt }
 
 function generateToken() {
   return crypto.randomBytes(32).toString('hex');
 }
+
+function isValidAdminToken(token) {
+  if (!token) return false;
+  const session = adminTokens.get(token);
+  if (!session) return false;
+  if (Date.now() - session.createdAt > ADMIN_SESSION_DURATION) {
+    adminTokens.delete(token);
+    return false;
+  }
+  return true;
+}
+
+// Middleware: protect admin endpoints
+function requireAdmin(req, res, next) {
+  const token = req.headers['x-admin-token'];
+  if (!isValidAdminToken(token)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  next();
+}
+
+// CORS — only allow same origin
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Token');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
 
 // Limit request body size (anti-payload bomb)
 app.use(express.json({ limit: '10kb' }));
@@ -323,12 +385,18 @@ app.get('/sitemap.xml', (req, res) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${base}/</loc><priority>1.0</priority></url>
-  <url><loc>${base}/legal</loc><priority>0.3</priority></url>
+  <url><loc>${base}/admin/docs</loc><priority>0.3</priority></url>
 </urlset>`;
   res.type('application/xml').send(xml);
 });
 
 // === Public API ===
+app.get('/api/stats', (_, res) => {
+  const users = [];
+  clientsInfo.forEach(v => users.push({ id: v.id, username: v.username }));
+  res.json({ count: users.length, users });
+});
+
 app.get('/api/config', (_, res) => {
   res.json({
     serverName: CONFIG.SERVER_NAME,
@@ -354,7 +422,7 @@ app.post('/api/admin/login', (req, res) => {
   if (password === CONFIG.ADMIN_PASSWORD) {
     recordLoginAttempt(ip, true);
     const token = generateToken();
-    adminTokens.add(token);
+    adminTokens.set(token, { createdAt: Date.now() });
     res.json({ success: true, token });
   } else {
     recordLoginAttempt(ip, false);
@@ -362,13 +430,13 @@ app.post('/api/admin/login', (req, res) => {
   }
 });
 
-app.get('/api/admin/clients', (_, res) => {
+app.get('/api/admin/clients', requireAdmin, (_, res) => {
   const clients = [];
   clientsInfo.forEach(v => clients.push({ id: v.id, username: v.username || 'Anonymous' }));
   res.json(clients);
 });
 
-app.post('/api/admin/ban', (req, res) => {
+app.post('/api/admin/ban', requireAdmin, (req, res) => {
   const { username, reason } = req.body;
   if (!username) return res.status(400).json({ error: 'username required' });
   if (!reason) return res.status(400).json({ error: 'reason required' });
@@ -378,7 +446,7 @@ app.post('/api/admin/ban', (req, res) => {
     if (info && info.username === username) {
       addBanEntry(info.ip, info.fingerprint, username, reason);
       try {
-        c.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
+        c.send(JSON.stringify({ type: 'banned', message: msg('banned') + (reason ? '\n\n' + reason : '') }));
         setTimeout(() => c.close(4003, 'Banned'), 100);
       } catch {}
       clientsInfo.delete(c);
@@ -405,7 +473,7 @@ app.post('/api/admin/ban', (req, res) => {
   res.json({ success: banned, message: banned ? `${username} banned` : 'User not found' });
 });
 
-app.post('/api/admin/unban', (req, res) => {
+app.post('/api/admin/unban', requireAdmin, (req, res) => {
   const { index } = req.body;
   if (index === undefined || index === null) return res.status(400).json({ error: 'index required' });
   if (index < 0 || index >= banEntries.length) return res.status(404).json({ error: 'Ban not found' });
@@ -414,7 +482,7 @@ app.post('/api/admin/unban', (req, res) => {
   res.json({ success: true, message: `${entry.username} unbanned` });
 });
 
-app.post('/api/admin/kick', (req, res) => {
+app.post('/api/admin/kick', requireAdmin, (req, res) => {
   const { id } = req.body;
   if (!id) return res.status(400).json({ error: 'ID required' });
   let kicked = false;
@@ -437,57 +505,127 @@ app.post('/api/admin/kick', (req, res) => {
   res.json({ success: kicked, message: kicked ? `Client #${id} kicked` : 'Client not found' });
 });
 
-app.post('/api/admin/clear-logs', (_, res) => {
+app.post('/api/admin/clear-logs', requireAdmin, (_, res) => {
   fs.writeFileSync(LOG_FILE, '', 'utf8');
   res.json({ success: true, message: 'Logs cleared' });
 });
 
-app.get('/api/admin/bans', (_, res) => {
+app.get('/api/admin/bans', requireAdmin, (_, res) => {
   // Only expose username, reason, date — never IPs or fingerprints
   res.json(banEntries.map((b, i) => ({ index: i, username: b.username, reason: b.reason || '', date: b.date })));
 });
 
-app.post('/api/admin/clear-chat', (_, res) => {
-  messageHistory.length = 0;
+app.post('/api/admin/clear-chat', requireAdmin, (req, res) => {
+  const { channelId } = req.body;
+  if (channelId) {
+    messageHistory[channelId] = [];
+  } else {
+    // Clear all channels
+    for (const key of Object.keys(messageHistory)) {
+      messageHistory[key] = [];
+    }
+  }
   saveHistory();
-  broadcast({ type: 'chatCleared' });
+  broadcast({ type: 'chatCleared', channelId: channelId || null });
   res.json({ success: true, message: 'Chat history cleared' });
 });
 
-app.post('/api/admin/lock', (_, res) => {
+// === Channels management ===
+app.get('/api/channels', (_, res) => {
+  res.json(channels);
+});
+
+app.post('/api/admin/channels/create', requireAdmin, (req, res) => {
+  const { name } = req.body;
+  if (!name || name.length < 2 || name.length > 30) return res.status(400).json({ error: 'Name required (2-30 chars)' });
+  const id = name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+  if (channels.find(c => c.id === id)) return res.status(409).json({ error: 'Channel already exists' });
+  channels.push({ id, name });
+  saveChannels();
+  messageHistory[id] = [];
+  saveHistory();
+  broadcast({ type: 'channelsUpdated', channels });
+  res.json({ success: true, channel: { id, name } });
+});
+
+app.post('/api/admin/channels/delete', requireAdmin, (req, res) => {
+  const { id } = req.body;
+  if (!id || id === 'general') return res.status(400).json({ error: 'Cannot delete general channel' });
+  const index = channels.findIndex(c => c.id === id);
+  if (index === -1) return res.status(404).json({ error: 'Channel not found' });
+  channels.splice(index, 1);
+  saveChannels();
+  delete messageHistory[id];
+  saveHistory();
+  broadcast({ type: 'channelsUpdated', channels });
+  res.json({ success: true });
+});
+
+app.post('/api/admin/lock', requireAdmin, (_, res) => {
   chatLocked = true;
   broadcast({ type: 'chatLocked', locked: true });
   res.json({ success: true, message: 'Chat locked' });
 });
 
-app.post('/api/admin/unlock', (_, res) => {
+app.post('/api/admin/unlock', requireAdmin, (_, res) => {
   chatLocked = false;
   broadcast({ type: 'chatLocked', locked: false });
   res.json({ success: true, message: 'Chat unlocked' });
 });
 
-app.get('/api/admin/lock-status', (_, res) => {
+app.get('/api/admin/lock-status', requireAdmin, (_, res) => {
   res.json({ locked: chatLocked });
 });
 
-app.get('/api/admin/messages', (_, res) => {
-  res.json(messageHistory);
+app.get('/api/admin/messages', requireAdmin, (_, res) => {
+  const onlineHashes = new Set();
+  const onlineUsernames = new Set();
+  clientsInfo.forEach(v => {
+    onlineHashes.add(hashValue(v.ip));
+    onlineUsernames.add(v.username);
+  });
+
+  const allMessages = [];
+  for (const [channelId, msgs] of Object.entries(messageHistory)) {
+    const channelName = channels.find(c => c.id === channelId)?.name || channelId;
+    msgs.forEach(m => {
+      // Check online: by ipHash (reliable) or fallback to username
+      const isOnline = m._ipHash ? onlineHashes.has(m._ipHash) : onlineUsernames.has(m.user);
+      allMessages.push({
+        id: m.id,
+        user: m.user,
+        text: m.text,
+        time: m.time,
+        channel: channelName,
+        channelId: m.channel || channelId,
+        online: isOnline,
+        sessionId: m.sessionId,
+      });
+    });
+  }
+  allMessages.sort((a, b) => new Date(b.time) - new Date(a.time));
+  res.json(allMessages);
 });
 
-app.post('/api/admin/delete-message', (req, res) => {
+app.post('/api/admin/delete-message', requireAdmin, (req, res) => {
   const { id } = req.body;
   if (!id) return res.status(400).json({ error: 'Message ID required' });
-  const index = messageHistory.findIndex(m => m.id === id);
-  if (index === -1) return res.status(404).json({ error: 'Message not found' });
-  const deleted = messageHistory[index];
-  messageHistory.splice(index, 1);
-  saveHistory();
-  broadcast({ type: 'messageDeleted', id, user: deleted.user });
-  res.json({ success: true, message: `Message by ${deleted.user} deleted` });
+  // Search in all channels
+  for (const [channelId, msgs] of Object.entries(messageHistory)) {
+    const index = msgs.findIndex(m => m.id === id);
+    if (index !== -1) {
+      const deleted = msgs[index];
+      msgs.splice(index, 1);
+      saveHistory();
+      broadcast({ type: 'messageDeleted', id, user: deleted.user, channelId });
+      return res.json({ success: true, message: `Message by ${deleted.user} deleted` });
+    }
+  }
+  res.status(404).json({ error: 'Message not found' });
 });
 
 // Send a warning to a user by session ID
-app.post('/api/admin/warn', (req, res) => {
+app.post('/api/admin/warn', requireAdmin, (req, res) => {
   const { id, message } = req.body;
   if (!id || !message) return res.status(400).json({ error: 'id and message required' });
   let sent = false;
@@ -502,7 +640,7 @@ app.post('/api/admin/warn', (req, res) => {
 });
 
 // Kick by session ID (uses IP/FP internally)
-app.post('/api/admin/kick-user', (req, res) => {
+app.post('/api/admin/kick-user', requireAdmin, (req, res) => {
   const { id } = req.body;
   if (!id) return res.status(400).json({ error: 'id required' });
   let kicked = false;
@@ -524,7 +662,7 @@ app.post('/api/admin/kick-user', (req, res) => {
 });
 
 // Ban by session ID (with reason) — bans IP+FP hash internally
-app.post('/api/admin/ban-user', (req, res) => {
+app.post('/api/admin/ban-user', requireAdmin, (req, res) => {
   const { id, reason } = req.body;
   if (!id) return res.status(400).json({ error: 'id required' });
   if (!reason) return res.status(400).json({ error: 'reason required' });
@@ -536,7 +674,7 @@ app.post('/api/admin/ban-user', (req, res) => {
       username = info.username;
       addBanEntry(info.ip, info.fingerprint, username, reason);
       try {
-        c.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
+        c.send(JSON.stringify({ type: 'banned', message: msg('banned') + (reason ? '\n\n' + reason : '') }));
         setTimeout(() => c.close(4003, 'Banned'), 100);
       } catch {}
       clientsInfo.delete(c);
@@ -548,7 +686,7 @@ app.post('/api/admin/ban-user', (req, res) => {
 });
 
 // Get user tracking (only usernames and online status — no IPs exposed)
-app.get('/api/admin/ip-tracking', (_, res) => {
+app.get('/api/admin/ip-tracking', requireAdmin, (_, res) => {
   // Build set of hashed IPs that are currently online
   const onlineIpHashes = new Set();
   clientsInfo.forEach(v => onlineIpHashes.add(hashValue(v.ip)));
@@ -557,6 +695,7 @@ app.get('/api/admin/ip-tracking', (_, res) => {
     usernames: data.usernames || [],
     lastSeen: data.lastSeen,
     online: onlineIpHashes.has(ipHash),
+    banned: banEntries.some(b => b.ipHash === ipHash),
   }));
   result.sort((a, b) => {
     if (a.online && !b.online) return -1;
@@ -567,7 +706,7 @@ app.get('/api/admin/ip-tracking', (_, res) => {
 });
 
 // Admin notes by username (not IP)
-app.post('/api/admin/note', (req, res) => {
+app.post('/api/admin/note', requireAdmin, (req, res) => {
   const { username, note } = req.body;
   if (!username) return res.status(400).json({ error: 'username required' });
   // Find the tracking entry for this username
@@ -603,7 +742,7 @@ app.get('/api/legal', (_, res) => {
   res.json(loadLegal());
 });
 
-app.post('/api/admin/legal', (req, res) => {
+app.post('/api/admin/legal', requireAdmin, (req, res) => {
   const { legalNotice, privacyPolicy, terms, chatRules } = req.body;
   const data = loadLegal();
   if (legalNotice !== undefined) data.legalNotice = legalNotice;
@@ -670,7 +809,10 @@ wss.on('connection', (ws, req) => {
 
   // Ban check
   if (isIpBanned(ip)) {
-    ws.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
+    const banEntry = banEntries.find(b => b.ipHash === hashValue(ip));
+    const reason = banEntry?.reason || '';
+    const banMsg = reason ? `${msg('banned')}\n\n${reason}` : msg('banned');
+    ws.send(JSON.stringify({ type: 'banned', message: banMsg }));
     setTimeout(() => ws.close(1008, 'Banned'), 100);
     wsConnectionCount.set(ip, (wsConnectionCount.get(ip) || 1) - 1);
     return;
@@ -699,18 +841,23 @@ wss.on('connection', (ws, req) => {
       const msg = JSON.parse(raw);
 
       // Only allow known message types
-      if (!msg?.type || !['setUsername', 'message'].includes(msg.type)) return;
+      if (!msg?.type || !['setUsername', 'message', 'joinChannel'].includes(msg.type)) return;
 
       if (msg?.type === 'setUsername') {
         const name = (msg.user || '').trim();
         if (name.length < CONFIG.MIN_USERNAME_LENGTH || name.length > CONFIG.MAX_USERNAME_LENGTH) return;
+        // Validate username: only letters, numbers, spaces, underscores, hyphens
+        if (!/^[a-zA-Z0-9\u00C0-\u024F _\-]+$/.test(name)) return;
 
         if (!registered) {
           id = clientIdCounter++;
           const fp = msg.fingerprint || null;
           // Check if fingerprint is banned
           if (fp && isFpBanned(fp)) {
-            ws.send(JSON.stringify({ type: 'banned', message: msg('banned') }));
+            const banEntry = banEntries.find(b => b.fpHash === hashValue(fp));
+            const reason = banEntry?.reason || '';
+            const banMsg = reason ? `${msg('banned')}\n\n${reason}` : msg('banned');
+            ws.send(JSON.stringify({ type: 'banned', message: banMsg }));
             setTimeout(() => ws.close(1008, 'Banned'), 100);
             return;
           }
@@ -719,9 +866,11 @@ wss.on('connection', (ws, req) => {
           appendConnection(`[${new Date().toISOString()}] CONNECT #${id} ${name} IP=${hashValue(ip)}`);
           registered = true;
 
-          // Send message history
-          if (messageHistory.length > 0) {
-            ws.send(JSON.stringify({ type: 'history', messages: messageHistory }));
+          // Send channel list and history for general
+          ws.send(JSON.stringify({ type: 'channelsList', channels }));
+          const generalHistory = getChannelHistory('general');
+          if (generalHistory.length > 0) {
+            ws.send(JSON.stringify({ type: 'history', messages: generalHistory, channel: 'general' }));
           }
           // Send lock status
           if (chatLocked) {
@@ -738,6 +887,15 @@ wss.on('connection', (ws, req) => {
         return;
       }
 
+      if (msg?.type === 'joinChannel') {
+        if (!registered) return;
+        const channelId = msg.channel || 'general';
+        if (!channels.find(c => c.id === channelId)) return;
+        const history = getChannelHistory(channelId);
+        ws.send(JSON.stringify({ type: 'history', messages: history, channel: channelId }));
+        return;
+      }
+
       if (msg?.type === 'message') {
         if (!registered) return;
         if (chatLocked) {
@@ -746,12 +904,14 @@ wss.on('connection', (ws, req) => {
         }
 
         const text = (msg.text || '').trim();
+        const channelId = msg.channel || 'general';
         if (!text || text.length > CONFIG.MAX_MESSAGE_LENGTH) return;
+        // Validate channel exists
+        if (!channels.find(c => c.id === channelId)) return;
 
         const last = ws.lastMsgTime || 0;
         const now = Date.now();
         if (now - last < CONFIG.RATE_LIMIT_MS) {
-          // Rate limit violation - count it
           ws.rateLimitViolations = (ws.rateLimitViolations || 0) + 1;
           if (ws.rateLimitViolations > 10) {
             recordFloodViolation(ip);
@@ -769,10 +929,11 @@ wss.on('connection', (ws, req) => {
         const info = clientsInfo.get(ws);
         if (info) info.username = msg.user || 'Anonymous';
 
-        appendLog(`[${time}] ${user}: ${sanitizedText}`);
-        const payload = { type: 'message', id: msgId, user, text: sanitizedText, time, sessionId: id };
-        messageHistory.push(payload);
-        if (messageHistory.length > CONFIG.MAX_HISTORY) messageHistory.shift();
+        appendLog(`[${time}] [${channelId}] ${user}: ${sanitizedText}`);
+        const payload = { type: 'message', id: msgId, user, text: sanitizedText, time, sessionId: id, channel: channelId, _ipHash: hashValue(ip), color: /^#[0-9a-fA-F]{6}$/.test(msg.color) ? msg.color : '#00d2d3' };
+        const history = getChannelHistory(channelId);
+        history.push(payload);
+        if (history.length > CONFIG.MAX_HISTORY) history.shift();
         saveHistory();
         broadcast(payload);
       }

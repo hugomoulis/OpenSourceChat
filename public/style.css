@@ -24,12 +24,14 @@ body {
   background: var(--bg-dark);
   color: var(--text);
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
 .app-container {
   display: flex;
   height: 100vh;
+  height: 100dvh;
 }
 
 /* Sidebar */
@@ -53,6 +55,9 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar-info {
@@ -731,42 +736,78 @@ body {
     z-index: -1;
   }
 
-  /* Chat messages full width */
+  /* Main content full width */
+  .main-content {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Chat messages */
   .msg {
     max-width: 90%;
   }
 
-  /* Chat input stack */
+  /* Chat input — fixed at bottom, above keyboard */
   .chat-input {
-    padding: 10px 12px;
+    padding: 8px 10px;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.3);
   }
 
   .message-input-wrapper input {
     font-size: 16px; /* Prevents iOS zoom */
+    padding: 12px 14px;
   }
 
-  /* Username modal */
+  #send {
+    padding: 12px 14px;
+  }
+
+  /* Username modal centered */
+  .username-modal {
+    padding: 15px;
+    align-items: flex-start;
+    padding-top: 20vh;
+  }
+
   .username-modal-box {
-    margin: 15px;
     padding: 25px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .username-modal-box input {
+    font-size: 16px;
   }
 
   /* Admin login */
+  .admin-login {
+    padding: 15px;
+    align-items: flex-start;
+    padding-top: 15vh;
+  }
+
   .admin-login-box {
-    margin: 15px;
     padding: 25px;
+    max-width: 100%;
+  }
+
+  .admin-login-box input {
+    font-size: 16px;
   }
 
   /* Admin panel */
   .admin-panel {
-    padding: 12px;
+    padding: 10px;
   }
 
   .admin-card-body {
     padding: 12px;
   }
 
-  /* Client items stack actions */
+  /* Client items stack */
   .client-item {
     flex-direction: column;
     align-items: flex-start;
@@ -778,7 +819,7 @@ body {
     justify-content: flex-end;
   }
 
-  /* Message admin items stack */
+  /* Message admin items */
   .message-admin-item {
     flex-direction: column;
     align-items: flex-start;
@@ -816,21 +857,30 @@ body {
   }
 
   .settings-panel {
-    padding: 12px;
+    padding: 10px;
   }
 
   /* Credits */
   .credits-box {
-    padding: 25px;
+    padding: 20px;
   }
 
   .credits-panel {
-    padding: 12px;
+    padding: 10px;
   }
 
   /* Header */
+  .chat-header {
+    padding: 12px 15px;
+  }
+
   .chat-header h2 {
     font-size: 0.95rem;
+  }
+
+  /* Tab content scrollable */
+  .tab-content {
+    overflow-y: auto;
   }
 }
 
@@ -1318,3 +1368,88 @@ body {
 #legalContent strong { color: var(--text); }
 #legalContent code { background: rgba(255,255,255,0.05); padding: 2px 5px; border-radius: 3px; font-size: 0.85em; }
 #legalContent blockquote { border-left: 3px solid var(--primary); padding-left: 12px; color: var(--text-muted); margin: 10px 0; }
+
+
+/* Sidebar separator */
+.sidebar-separator {
+  height: 1px;
+  background: var(--border);
+  margin: 8px 10px;
+}
+
+/* Channel badge in admin messages */
+.msg-channel-badge {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(108, 92, 231, 0.15);
+  color: var(--primary);
+  margin-left: 6px;
+}
+
+
+/* Settings toggles and options */
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--text);
+  padding: 8px 0;
+}
+
+.settings-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.settings-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.settings-option select {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.settings-option select option {
+  background: var(--bg-card);
+  color: var(--text);
+}
+
+.settings-option input[type="color"] {
+  width: 36px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  padding: 2px;
+}
+
+/* Compact mode */
+.compact .msg {
+  padding: 6px 10px;
+  margin-bottom: 2px;
+}
+
+.compact .chat-messages {
+  gap: 3px;
+}
+
+/* Font sizes */
+.font-small .msg .msg-text { font-size: 0.8rem; }
+.font-large .msg .msg-text { font-size: 1.05rem; }

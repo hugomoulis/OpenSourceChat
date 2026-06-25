@@ -106,12 +106,12 @@ async function main() {
     // Poll connected clients
     let lastDisplay = '';
     let pollInterval = setInterval(() => {
-      http.get(`http://localhost:${port}/api/admin/clients`, res => {
+      http.get(`http://localhost:${port}/api/stats`, res => {
         let data = '';
         res.on('data', chunk => data += chunk);
         res.on('end', () => {
           try {
-            const clients = JSON.parse(data);
+            const parsed = JSON.parse(data); const clients = parsed.users || [];
             const display = JSON.stringify(clients);
             if (display !== lastDisplay) {
               lastDisplay = display;
@@ -148,12 +148,12 @@ async function main() {
         startServer();
         lastDisplay = '';
         pollInterval = setInterval(() => {
-          http.get(`http://localhost:${port}/api/admin/clients`, res => {
+          http.get(`http://localhost:${port}/api/stats`, res => {
             let data = '';
             res.on('data', chunk => data += chunk);
             res.on('end', () => {
               try {
-                const clients = JSON.parse(data);
+                const parsed = JSON.parse(data); const clients = parsed.users || [];
                 const display = JSON.stringify(clients);
                 if (display !== lastDisplay) {
                   lastDisplay = display;
@@ -185,10 +185,26 @@ async function main() {
         console.log('');
         console.log(`  ${colors.cyan}Available commands:${colors.reset}`);
         console.log(`    ${colors.green}reload${colors.reset}  — Restart the server (reloads config)`);
+        console.log(`    ${colors.green}reset${colors.reset}   — Delete all data (messages, logs, bans, tracking)`);
         console.log(`    ${colors.green}stop${colors.reset}    — Stop the server`);
         console.log(`    ${colors.green}clear${colors.reset}   — Clear the console`);
         console.log(`    ${colors.green}help${colors.reset}    — Show this help`);
         console.log('');
+      }
+      else if (cmd === 'reset') {
+        const fs = require('fs');
+        const path = require('path');
+        const base = process.cwd();
+        const files = ['logs.txt', 'connections.txt', 'history.json', 'ip_tracking.json', 'bans.json'];
+        files.forEach(f => {
+          const p = path.join(base, f);
+          try {
+            if (f.endsWith('.json')) fs.writeFileSync(p, f === 'history.json' ? '{}' : (f === 'ip_tracking.json' ? '{}' : '[]'), 'utf8');
+            else fs.writeFileSync(p, '', 'utf8');
+          } catch {}
+        });
+        log(colors.yellow, '[RESET]', 'All data cleared (messages, logs, bans, tracking)');
+        log(colors.yellow, '[RESET]', 'Type "reload" to apply');
       }
       else if (cmd) {
         log(colors.red, '[?]', `Unknown command: "${cmd}". Type "help" for the list.`);

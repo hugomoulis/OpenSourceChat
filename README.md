@@ -1,6 +1,6 @@
 # 💬 OpenSourceChat
 
-Lightweight, self-hosted, real-time chat application. Clone, `START.bat`, done.
+Lightweight, self-hosted, real-time chat. Clone, configure, start.
 
 ![Node.js](https://img.shields.io/badge/Node.js-18+-green?logo=node.js)
 ![WebSocket](https://img.shields.io/badge/WebSocket-real--time-blue)
@@ -9,57 +9,15 @@ Lightweight, self-hosted, real-time chat application. Clone, `START.bat`, done.
 
 ---
 
-## 🚀 Features
-
-### Chat
-- Real-time messaging via WebSocket
-- Persistent message history (survives server restarts)
-- Username required on first visit (saved in browser)
-- Change username anytime from Settings
-- Rate limiting per user
-
-### Admin Panel (`/admin`)
-- Password-protected with anti-bruteforce (lockout after failed attempts)
-- **Users**: online/offline tracking, all pseudos per identity, kick, ban, warn
-- **Messages**: real-time moderation, delete individual messages, kick/ban/warn per message author
-- **Bans**: unified list (username + reason + date), one-click unban
-- **Actions**: lock/unlock chat, clear chat history, clear server logs
-- **Legal**: edit legal pages (Markdown supported) — mentions, privacy, ToS, chat rules
-
-### Security & Privacy (GDPR)
-- **Zero raw IP/fingerprint exposure** — everything is hashed (SHA-256) internally
-- No IP or fingerprint visible in API, admin panel, logs, or storage files
-- Admin actions work via session ID, not personal data
-- Helmet security headers (CSP, HSTS, X-Frame-Options, etc.)
-- Anti-flood: max connections per IP, rate limiting, auto-ban on abuse
-- Ban system: hashed IP + hashed fingerprint (survives VPN/IP changes)
-- No cookies, no third-party tracking, no analytics
-
-### Customization
-- **External config** (`config.js`) — edit and `reload`, no restart needed
-- **Full theming** — change all colors via config
-- **Feature toggles** — enable/disable credits, legal, settings, online counter
-- **i18n** — French and English, switchable in config
-- **Legal pages** — editable via admin panel, Markdown support
-- **Server name** — displayed everywhere, one config change
-
-### Deployment
-- **Windows**: double-click `START.bat`
-- **Linux/macOS**: `npm start`
-- **Server**: pm2, Docker, Nginx reverse proxy supported
-- **Proxy support**: real IPs through ngrok/Cloudflare/Nginx (`X-Forwarded-For`)
-
----
-
-## 🖥️ Quick Start
+## 🚀 Quick Start
 
 ### Prerequisites
 - [Node.js](https://nodejs.org/) 18+
 
 ### Windows
-1. Clone or download this repo
-2. Double-click **`START.bat`**
-3. Open `http://localhost` in your browser
+```
+Double-click START.bat
+```
 
 ### Any OS
 ```bash
@@ -69,38 +27,35 @@ npm install
 npm start
 ```
 
+Open `http://localhost` — done.
+
 ---
 
-## ⚙️ Configuration
+## ⚙️ What to Configure
 
-Edit **`config.js`** — type `reload` in the console to apply instantly.
+### 1. `config.js` — Server settings
+
+Edit this file and type `reload` in the console. No restart needed.
 
 ```js
 module.exports = {
-  // Server
-  PORT: 80,
-  ADMIN_PASSWORD: 'admin',
+  PORT: 80,                        // Server port
+  ADMIN_PASSWORD: 'changeme',      // ⚠️ CHANGE THIS — admin panel password
+  SERVER_NAME: 'My Chat',          // Name shown everywhere in the UI
+  LANG: 'fr',                      // 'fr' or 'en'
+  VERSION: '1.0.0',                // Shown in credits
 
-  // Messages
-  MAX_HISTORY: 50,
-  MAX_MESSAGE_LENGTH: 500,
-  RATE_LIMIT_MS: 1000,
-
-  // Users
+  // Limits
+  MAX_HISTORY: 50,                 // Messages kept per channel
+  MAX_MESSAGE_LENGTH: 500,         // Max chars per message
+  RATE_LIMIT_MS: 1000,             // Cooldown between messages (ms)
   MIN_USERNAME_LENGTH: 2,
   MAX_USERNAME_LENGTH: 20,
-
-  // Moderation
-  KICK_DURATION_MS: 15000,
+  KICK_DURATION_MS: 15000,         // 15 seconds
 
   // Security
-  ADMIN_MAX_ATTEMPTS: 5,
-  ADMIN_BLOCK_DURATION_MS: 300000,
-
-  // Display
-  SERVER_NAME: 'OpenSourceChat',
-  VERSION: '0.0.5',
-  LANG: 'fr',  // 'fr' or 'en'
+  ADMIN_MAX_ATTEMPTS: 5,           // Login attempts before lockout
+  ADMIN_BLOCK_DURATION_MS: 300000, // 5 min lockout
 
   // Theme (CSS colors)
   THEME: {
@@ -109,67 +64,79 @@ module.exports = {
     bgDark: '#1a1a2e',
     bgSidebar: '#16213e',
     bgMain: '#0f3460',
-    // ... see config.js for all options
-  },
-
-  // Credits page
-  CREDITS: {
-    enabled: true,
-    showTechs: true,
-    showVersion: true,
-    showGithubLink: true,
-    githubRepo: 'https://github.com/hugomoulis/OpenSourceChat',
-    customMessage: '',
+    bgCard: '#1a1a2e',
+    text: '#e0e0e0',
+    textMuted: '#a0a0b0',
+    danger: '#ff6b6b',
+    success: '#51cf66',
+    border: 'rgba(255, 255, 255, 0.08)',
   },
 
   // Feature toggles
-  FEATURES: {
-    showLegal: true,
-    showSettings: true,
-    showOnlineCount: true,
-    allowUsernameChange: true,
-  },
+  CREDITS: { enabled: true, showTechs: true, showVersion: true, showGithubLink: true, githubRepo: '...' },
+  FEATURES: { showLegal: true, showSettings: true, showOnlineCount: true, allowUsernameChange: true },
 };
 ```
 
+### 2. Legal pages — via admin panel
+
+Go to `/admin` → "Legal" tab. Write your:
+- **Legal Notice** — who operates the instance
+- **Privacy Policy** — what data is collected (hashed IPs, messages, etc.)
+- **Terms of Service** — usage rules
+- **Chat Rules** — behavior expectations
+
+Supports **Markdown** formatting. Saved in `public/legal.json`.
+
+> ⚠️ **You must customize these texts for your instance.** Default texts are templates with placeholders like `[Name / Organization]`.
+
+### 3. Channels — via admin panel
+
+Go to `/admin` → "Channels" tab. Create/delete chat channels. The "General" channel cannot be deleted.
+
 ---
 
-## 🌐 Pages
+## 🔒 Security
 
-| URL | Description | Access |
-|-----|-------------|--------|
-| `/` | Chat | Public |
-| `/admin` | Admin panel | Password |
-| `/admin/docs` | API documentation (FR/EN) | Public |
-| `/legal` | Legal pages (standalone) | Public |
-| `/sitemap.xml` | Dynamic sitemap | Public |
-| `/robots.txt` | SEO robots file | Public |
-
----
-
-## 🖥️ Console Commands
-
-| Command | Description |
+| Feature | Description |
 |---------|-------------|
-| `reload` | Restart server (reloads config) |
-| `stop` | Stop the server |
-| `clear` | Clear the console |
-| `help` | Show commands |
+| Admin token auth | All `/api/admin/*` require valid token |
+| Session expiration | Admin token expires after 1 hour |
+| Anti-bruteforce | 5 failed logins → 5 min lockout |
+| Anti-flood | Max 3 WS per IP, 10 connections/min, auto-ban |
+| Rate limiting | 1 msg/sec per user, violations counted |
+| Input validation | Username regex, color hex only, payload size limit |
+| Helmet headers | CSP, HSTS, X-Frame-Options, etc. |
+| CORS | Same-origin enforcement |
+| IP/FP hashing | SHA-256, never stored or exposed in clear |
+| No raw data in API | Admin sees usernames only, never IPs |
 
 ---
 
-## 🌍 Deployment (Server)
+## 🌐 Admin Panel (`/admin`)
+
+Password-protected. Features:
+
+| Section | Actions |
+|---------|---------|
+| **Users** | Online/Offline list with all known pseudos, kick, ban, warn |
+| **Messages** | All messages from all channels, #channel badge, online status, moderation |
+| **Bans** | Username + reason + date, one-click unban |
+| **Actions** | Lock/unlock chat, clear chat, clear logs |
+| **Channels** | Create/delete channels |
+| **Legal** | Edit legal pages (Markdown) |
+
+---
+
+## 🌍 Deployment (Production)
 
 ```bash
-git clone https://github.com/hugomoulis/OpenSourceChat.git
-cd OpenSourceChat
-npm install
 npm install -g pm2
 pm2 start launcher.js --name opensourcechat
 pm2 save && pm2 startup
 ```
 
-### HTTPS with Nginx
+### HTTPS (Nginx)
 ```nginx
 server {
     listen 443 ssl;
@@ -189,63 +156,72 @@ server {
 
 ---
 
-## 📦 Project Structure
+## 🖥️ Console Commands
 
-```
-OpenSourceChat/
-├── START.bat             # Double-click to start (Windows)
-├── config.js             # All configuration (edit this!)
-├── launcher.js           # Launcher with interactive console
-├── server.js             # Server (Express + WebSocket + Helmet)
-├── package.json          # Dependencies
-├── public/               # Web files
-│   ├── index.html        # Chat page
-│   ├── script.js         # Chat client logic
-│   ├── admin.html        # Admin panel
-│   ├── admin.js          # Admin client logic
-│   ├── docs.html         # API docs (FR/EN)
-│   ├── legal.html        # Legal pages (standalone)
-│   ├── legal.json        # Legal content (editable via admin)
-│   ├── error.html        # 404/500 pages
-│   ├── i18n.js           # Translations (fr/en)
-│   ├── style.css         # Styles
-│   ├── robots.txt        # SEO
-│   └── sitemap.xml       # (dynamic, served by server)
-├── LICENSE               # MIT
-└── .gitignore
-```
-
-Runtime data (auto-generated, gitignored):
-- `logs.txt`, `connections.txt`, `history.json`, `bans.json`, `ip_tracking.json`
-
----
-
-## 🔒 Privacy & GDPR
-
-- No raw IP or fingerprint is ever stored or exposed
-- All identifiers are hashed (SHA-256, salted)
-- No third-party services, no tracking, no cookies
-- Admin moderation works without seeing personal data
-- Users can request data deletion (admin clears via panel)
-- Legal pages editable by instance administrator
+| Command | Description |
+|---------|-------------|
+| `reload` | Restart server (reloads config.js) |
+| `reset` | Delete all data (messages, logs, bans, tracking) |
+| `stop` | Stop the server |
+| `clear` | Clear the console |
+| `help` | Show commands |
 
 ---
 
 ## 📡 API Documentation
 
-Full interactive reference at `/admin/docs` with FR/EN switcher.
+Full reference at `/admin/docs` — with FR/EN language switcher.
 
 ---
 
-## 📝 Legal Pages
+## 🌐 User Features
 
-Editable via the admin panel (section "Legal"). Supports Markdown formatting.
-- Legal Notice
-- Privacy Policy
-- Terms of Service
-- Chat Rules
+- Choose username (required, saved in browser)
+- Multi-channel chat with real-time messages
+- Settings: font size, username color (visible by everyone), disable notifications
+- Browser notifications when tab is inactive
+- Legal pages accessible from sidebar
 
-Template texts are provided — **customize them for your instance**.
+---
+
+## 📦 Project Structure
+
+```
+OpenSourceChat/
+├── START.bat             # Windows launcher
+├── config.js             # ⚠️ EDIT THIS — all settings
+├── launcher.js           # Console with commands
+├── server.js             # Server logic
+├── package.json
+├── public/
+│   ├── index.html        # Chat UI
+│   ├── script.js         # Client logic
+│   ├── admin.html        # Admin panel
+│   ├── admin.js          # Admin logic
+│   ├── docs.html         # API docs (FR/EN)
+│   ├── legal.html        # Legal standalone page
+│   ├── legal.json        # ⚠️ Legal content (edit via admin)
+│   ├── error.html        # 404/500
+│   ├── i18n.js           # Translations
+│   ├── style.css
+│   └── robots.txt
+├── LICENSE
+└── .gitignore
+```
+
+Auto-generated at runtime (gitignored):
+`logs.txt`, `connections.txt`, `history.json`, `bans.json`, `ip_tracking.json`, `channels.json`
+
+---
+
+## 🔐 Privacy (GDPR)
+
+- Zero raw IP/fingerprint stored or exposed anywhere
+- All identifiers hashed (SHA-256, salted)
+- No cookies, no tracking, no analytics, no third-parties
+- Admin moderation works without personal data
+- Users notified when banned (with reason)
+- Data deletable via admin panel or `reset` command
 
 ---
 
