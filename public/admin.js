@@ -1,9 +1,7 @@
-// === Admin Page ===
 let adminLoggedIn = false;
 let adminToken = '';
 const onlineCountEl = document.getElementById('onlineCount');
 
-// Load server name
 (async function loadConfig() {
   try {
     const res = await fetch('/api/config');
@@ -13,7 +11,6 @@ const onlineCountEl = document.getElementById('onlineCount');
   } catch {}
 })();
 
-// WebSocket pour le compteur en ligne + messages temps réel
 let ws;
 function connectWs() {
   ws = new WebSocket(`ws://${location.host}`);
@@ -30,10 +27,8 @@ function connectWs() {
 }
 connectWs();
 
-// Mobile menu
 document.getElementById('menuToggle').onclick = () => document.querySelector('.sidebar').classList.toggle('open');
 
-// === Navigation admin ===
 const sections = ['users', 'messages', 'bans', 'actions', 'channels', 'legal'];
 const navBtns = {
   users: document.getElementById('navUsers'),
@@ -57,7 +52,6 @@ Object.keys(navBtns).forEach(key => {
   navBtns[key].onclick = () => showSection(key);
 });
 
-// Login
 document.getElementById('adminLoginBtn').onclick = adminLogin;
 document.getElementById('adminPassword').addEventListener('keydown', e => { if (e.key === 'Enter') adminLogin(); });
 
@@ -89,7 +83,6 @@ async function adminLogin() {
   }
 }
 
-// === Users (Online + Offline) ===
 async function loadClients() {
   if (!adminLoggedIn) return;
   try {
@@ -101,7 +94,6 @@ async function loadClients() {
     const tracking = await trackingRes.json();
     const onlineUsernames = new Set(clients.map(c => c.username));
 
-    // === Online section ===
     const onlineList = document.getElementById('clientsOnlineList');
     if (clients.length === 0) {
       onlineList.innerHTML = `<p class="no-data">${t('admin.noUsers')}</p>`;
@@ -124,7 +116,6 @@ async function loadClients() {
       }).join('');
     }
 
-    // === Offline section ===
     const offlineList = document.getElementById('clientsOfflineList');
     const offlineEntries = tracking.filter(e => !e.online);
     if (offlineEntries.length === 0) {
@@ -151,7 +142,6 @@ async function loadClients() {
   } catch {}
 }
 
-// === Messages ===
 async function loadMessages() {
   if (!adminLoggedIn) return;
   try {
@@ -201,7 +191,6 @@ async function deleteMessage(id) {
 async function warnUser(username) {
   const message = prompt(t('admin.warnPrompt'));
   if (!message) return;
-  // Find online user ID
   const res = await fetch('/api/admin/clients', { headers: { 'X-Admin-Token': adminToken } });
   const clients = await res.json();
   const client = clients.find(c => c.username === username);
@@ -248,7 +237,6 @@ async function banUser(username) {
 async function warnById(id) {
   const message = prompt(t('admin.warnPrompt'));
   if (!message) return;
-  // Try by ID first, fallback to nothing (user must be online)
   try {
     await fetch('/api/admin/warn', {
       method: 'POST',
@@ -284,7 +272,6 @@ async function banById(id) {
   } catch {}
 }
 
-// === Bans ===
 async function loadBans() {
   if (!adminLoggedIn) return;
   try {
@@ -323,7 +310,6 @@ async function unbanEntry(index) {
   } catch {}
 }
 
-// === Actions ===
 async function loadLockStatus() {
   try {
     const res = await fetch('/api/admin/lock-status', { headers: { 'X-Admin-Token': adminToken } });
@@ -367,7 +353,6 @@ document.getElementById('clearLogsBtn').onclick = async () => {
   } catch {}
 };
 
-// === Channels ===
 async function loadAdminChannels() {
   if (!adminLoggedIn) return;
   try {
@@ -412,12 +397,10 @@ async function deleteChannel(id) {
   } catch {}
 }
 
-// Refresh buttons
 document.getElementById('refreshClients').onclick = loadClients;
 document.getElementById('refreshBans').onclick = loadBans;
 document.getElementById('refreshMessages').onclick = loadMessages;
 
-// === Legal editing ===
 let legalData = {};
 let currentLegalTab = 'legalNotice';
 
@@ -451,7 +434,6 @@ document.getElementById('saveLegalBtn').onclick = async () => {
   } catch {}
 };
 
-// Load legal on login
 const origLoadClients = loadClients;
 loadClients = async function() {
   await origLoadClients();
@@ -459,7 +441,6 @@ loadClients = async function() {
 };
 loadLegalData();
 
-// Auto-refresh
 setInterval(() => {
   if (adminLoggedIn) {
     loadClients();

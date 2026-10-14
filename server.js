@@ -6,17 +6,9 @@ const WebSocket = require('ws');
 const helmet = require('helmet');
 const crypto = require('crypto');
 
-// ╔══════════════════════════════════════════════════════════════╗
-// ║                    CONFIGURATION                             ║
-// ╠══════════════════════════════════════════════════════════════╣
-// ║  Edit config.js (next to the exe) to customize your server   ║
-// ║  Changes take effect after typing "reload" in the console    ║
-// ╚══════════════════════════════════════════════════════════════╝
-
 const BASE_DIR = __dirname;
 const CONFIG_FILE = path.join(BASE_DIR, 'config.js');
 
-// Default config
 const DEFAULTS = {
   PORT: 80,
   ADMIN_PASSWORD: 'admin',
@@ -33,10 +25,8 @@ const DEFAULTS = {
   LANG: 'fr',
 };
 
-// Load config from external file
 function loadConfig() {
   try {
-    // Clear require cache to allow reload
     delete require.cache[require.resolve(CONFIG_FILE)];
     const data = require(CONFIG_FILE);
     return { ...DEFAULTS, ...data };
@@ -48,9 +38,6 @@ function loadConfig() {
 
 const CONFIG = loadConfig();
 
-// ═══════════════════════════════════════════════════════════════
-
-// Server-side translations (messages sent to clients via WebSocket)
 const SERVER_LANGS = {
   fr: {
     banned: 'Tu as été banni de ce serveur.',
@@ -83,13 +70,11 @@ function normalizeIp(raw) {
   return ip;
 }
 
-// Hash function for IPs and fingerprints — NEVER store or expose raw values
 function hashValue(value) {
   if (!value) return null;
   return crypto.createHash('sha256').update(value + '_osc_privacy_salt_2026').digest('hex').substring(0, 16);
 }
 
-// === Ban system (stores ONLY hashed values + metadata) ===
 const BANS_JSON_FILE = path.join(BASE_DIR, 'bans.json');
 
 function loadBanEntries() {
@@ -105,8 +90,6 @@ function saveBanEntries() {
   fs.writeFileSync(BANS_JSON_FILE, JSON.stringify(banEntries, null, 2), 'utf8');
 }
 
-// Each ban entry: { ipHash, fpHash, username, reason, date }
-// NO raw IP or fingerprint stored anywhere
 const banEntries = loadBanEntries();
 
 function isIpBanned(ip) {
@@ -123,7 +106,6 @@ function isFpBanned(fp) {
 function addBanEntry(ip, fingerprint, username, reason) {
   const ipHash = hashValue(ip);
   const fpHash = hashValue(fingerprint);
-  // Don't duplicate
   const exists = banEntries.find(b => b.ipHash === ipHash);
   if (exists) return;
   banEntries.push({
@@ -146,7 +128,6 @@ function removeBanEntry(index) {
 if (!fs.existsSync(LOG_FILE)) fs.writeFileSync(LOG_FILE, '', 'utf8');
 if (!fs.existsSync(CONNECTION_FILE)) fs.writeFileSync(CONNECTION_FILE, '', 'utf8');
 
-// === IP Tracking (usernames history per hashed IP) ===
 const IP_TRACKING_FILE = path.join(BASE_DIR, 'ip_tracking.json');
 
 function loadIpTracking() {
@@ -162,8 +143,6 @@ function saveIpTracking() {
   try { fs.writeFileSync(IP_TRACKING_FILE, JSON.stringify(ipTracking, null, 2), 'utf8'); } catch {}
 }
 
-// Format: { "hashedIp": { usernames: [...], lastSeen: "ISO" } }
-// NO raw IPs stored
 const ipTracking = loadIpTracking();
 
 function trackUser(ip, username) {
@@ -185,7 +164,6 @@ let clientIdCounter = 1;
 let chatLocked = false;
 let messageIdCounter = 1;
 
-// === Channels system ===
 const CHANNELS_FILE = path.join(BASE_DIR, 'channels.json');
 
 function loadChannels() {
@@ -194,7 +172,6 @@ function loadChannels() {
       return JSON.parse(fs.readFileSync(CHANNELS_FILE, 'utf8'));
     }
   } catch {}
-  // Default channel
   return [{ id: 'general', name: 'General' }];
 }
 
@@ -204,19 +181,15 @@ function saveChannels() {
 
 const channels = loadChannels();
 
-// Message history per channel
 function loadHistory() {
   try {
     if (fs.existsSync(HISTORY_FILE)) {
       const data = fs.readFileSync(HISTORY_FILE, 'utf8');
       const parsed = JSON.parse(data);
-      // Support old format (array) and new format (object by channel)
       if (Array.isArray(parsed)) {
-        // Migrate: old flat array becomes "general" channel
         parsed.forEach(m => { if (!m.id) m.id = messageIdCounter++; else if (m.id >= messageIdCounter) messageIdCounter = m.id + 1; });
         return { general: parsed.slice(-CONFIG.MAX_HISTORY) };
       }
-      // New format: { channelId: [messages] }
       for (const msgs of Object.values(parsed)) {
         if (Array.isArray(msgs)) msgs.forEach(m => { if (m.id >= messageIdCounter) messageIdCounter = m.id + 1; });
       }
@@ -240,10 +213,8 @@ const messageHistory = loadHistory();
 const app = express();
 const PUBLIC_DIR = path.join(BASE_DIR, 'public');
 
-// Trust proxy (ngrok, reverse proxy) to get real client IPs from X-Forwarded-For
 app.set('trust proxy', true);
 
-// === Security ===
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -259,24 +230,18 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 
-// === Rate Limiting & Flood Protection ===
-
-// Max WebSocket connections per IP
 const MAX_WS_PER_IP = 3;
-// Max connection attempts per IP per minute
 const MAX_CONNECT_PER_MIN = 10;
-// Auto-ban threshold (too many violations)
 const FLOOD_BAN_THRESHOLD = 20;
 
-const wsConnectionCount = new Map();  // IP -> count of open WS
-const wsConnectAttempts = new Map();  // IP -> { count, resetAt }
-const floodViolations = new Map();    // IP -> violation count
+const wsConnectionCount = new Map();
+const wsConnectAttempts = new Map();
+const floodViolations = new Map();
 
 function checkWsRateLimit(ip) {
   const now = Date.now();
   const record = wsConnectAttempts.get(ip) || { count: 0, resetAt: now + 60000 };
   
-  // Reset counter every minute
   if (now > record.resetAt) {
     record.count = 0;
     record.resetAt = now + 60000;
@@ -301,15 +266,13 @@ function recordFloodViolation(ip) {
   const count = (floodViolations.get(ip) || 0) + 1;
   floodViolations.set(ip, count);
   if (count >= FLOOD_BAN_THRESHOLD) {
-    // Auto-ban for flooding
     addBanEntry(ip, null, '[AUTO-BAN] Flood detected');
     floodViolations.delete(ip);
     console.log(`[SECURITY] Auto-banned ${ip} for flooding`);
   }
 }
 
-// Admin login rate limiter (anti-bruteforce)
-const loginAttempts = new Map(); // IP -> { count, blockedUntil }
+const loginAttempts = new Map();
 
 function checkLoginRateLimit(ip) {
   const record = loginAttempts.get(ip);
@@ -332,9 +295,8 @@ function recordLoginAttempt(ip, success) {
   loginAttempts.set(ip, record);
 }
 
-// Admin session tokens (with expiration)
-const ADMIN_SESSION_DURATION = 3600000; // 1 hour
-const adminTokens = new Map(); // token -> { createdAt }
+const ADMIN_SESSION_DURATION = 3600000;
+const adminTokens = new Map();
 
 function generateToken() {
   return crypto.randomBytes(32).toString('hex');
@@ -351,7 +313,6 @@ function isValidAdminToken(token) {
   return true;
 }
 
-// Middleware: protect admin endpoints
 function requireAdmin(req, res, next) {
   const token = req.headers['x-admin-token'];
   if (!isValidAdminToken(token)) {
@@ -360,7 +321,6 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// CORS — only allow same origin
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
@@ -369,17 +329,13 @@ app.use((req, res, next) => {
   next();
 });
 
-// Limit request body size (anti-payload bomb)
 app.use(express.json({ limit: '10kb' }));
 
-// Disable cache for static files
 app.use(express.static(PUBLIC_DIR, { etag: false, lastModified: false, setHeaders: (res) => { res.setHeader('Cache-Control', 'no-store'); } }));
 
-// === Pages ===
 app.get('/admin', (_, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 app.get('/admin/docs', (_, res) => res.sendFile(path.join(PUBLIC_DIR, 'docs.html')));
 
-// Dynamic sitemap
 app.get('/sitemap.xml', (req, res) => {
   const base = `${req.protocol}://${req.get('host')}`;
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -390,7 +346,6 @@ app.get('/sitemap.xml', (req, res) => {
   res.type('application/xml').send(xml);
 });
 
-// === Public API ===
 app.get('/api/stats', (_, res) => {
   const users = [];
   clientsInfo.forEach(v => users.push({ id: v.id, username: v.username }));
@@ -412,7 +367,6 @@ app.get('/api/config', (_, res) => {
   });
 });
 
-// === Admin API ===
 app.post('/api/admin/login', (req, res) => {
   const ip = normalizeIp(req.socket.remoteAddress);
   if (!checkLoginRateLimit(ip)) {
@@ -453,12 +407,9 @@ app.post('/api/admin/ban', requireAdmin, (req, res) => {
       banned = true;
     }
   });
-  // Also ban from tracking if not online (ban offline user by pseudo)
   if (!banned) {
-    // Search tracking for this username
     for (const [hashedIp, data] of Object.entries(ipTracking)) {
       if (data.usernames.includes(username)) {
-        // We can't get real IP from hash, but store the ban with hash
         const exists = banEntries.find(b => b.ipHash === hashedIp);
         if (!exists) {
           banEntries.push({ ipHash: hashedIp, fpHash: null, username, reason, date: new Date().toISOString() });
@@ -511,7 +462,6 @@ app.post('/api/admin/clear-logs', requireAdmin, (_, res) => {
 });
 
 app.get('/api/admin/bans', requireAdmin, (_, res) => {
-  // Only expose username, reason, date — never IPs or fingerprints
   res.json(banEntries.map((b, i) => ({ index: i, username: b.username, reason: b.reason || '', date: b.date })));
 });
 
@@ -520,7 +470,6 @@ app.post('/api/admin/clear-chat', requireAdmin, (req, res) => {
   if (channelId) {
     messageHistory[channelId] = [];
   } else {
-    // Clear all channels
     for (const key of Object.keys(messageHistory)) {
       messageHistory[key] = [];
     }
@@ -530,7 +479,6 @@ app.post('/api/admin/clear-chat', requireAdmin, (req, res) => {
   res.json({ success: true, message: 'Chat history cleared' });
 });
 
-// === Channels management ===
 app.get('/api/channels', (_, res) => {
   res.json(channels);
 });
@@ -589,7 +537,6 @@ app.get('/api/admin/messages', requireAdmin, (_, res) => {
   for (const [channelId, msgs] of Object.entries(messageHistory)) {
     const channelName = channels.find(c => c.id === channelId)?.name || channelId;
     msgs.forEach(m => {
-      // Check online: by ipHash (reliable) or fallback to username
       const isOnline = m._ipHash ? onlineHashes.has(m._ipHash) : onlineUsernames.has(m.user);
       allMessages.push({
         id: m.id,
@@ -610,7 +557,6 @@ app.get('/api/admin/messages', requireAdmin, (_, res) => {
 app.post('/api/admin/delete-message', requireAdmin, (req, res) => {
   const { id } = req.body;
   if (!id) return res.status(400).json({ error: 'Message ID required' });
-  // Search in all channels
   for (const [channelId, msgs] of Object.entries(messageHistory)) {
     const index = msgs.findIndex(m => m.id === id);
     if (index !== -1) {
@@ -624,7 +570,6 @@ app.post('/api/admin/delete-message', requireAdmin, (req, res) => {
   res.status(404).json({ error: 'Message not found' });
 });
 
-// Send a warning to a user by session ID
 app.post('/api/admin/warn', requireAdmin, (req, res) => {
   const { id, message } = req.body;
   if (!id || !message) return res.status(400).json({ error: 'id and message required' });
@@ -639,7 +584,6 @@ app.post('/api/admin/warn', requireAdmin, (req, res) => {
   res.json({ success: sent, message: sent ? 'Warning sent' : 'User not online' });
 });
 
-// Kick by session ID (uses IP/FP internally)
 app.post('/api/admin/kick-user', requireAdmin, (req, res) => {
   const { id } = req.body;
   if (!id) return res.status(400).json({ error: 'id required' });
@@ -661,7 +605,6 @@ app.post('/api/admin/kick-user', requireAdmin, (req, res) => {
   res.json({ success: kicked, message: kicked ? 'User kicked' : 'User not online' });
 });
 
-// Ban by session ID (with reason) — bans IP+FP hash internally
 app.post('/api/admin/ban-user', requireAdmin, (req, res) => {
   const { id, reason } = req.body;
   if (!id) return res.status(400).json({ error: 'id required' });
@@ -685,9 +628,7 @@ app.post('/api/admin/ban-user', requireAdmin, (req, res) => {
   res.json({ success: banned, message: banned ? `${username} banned` : 'User not online' });
 });
 
-// Get user tracking (only usernames and online status — no IPs exposed)
 app.get('/api/admin/ip-tracking', requireAdmin, (_, res) => {
-  // Build set of hashed IPs that are currently online
   const onlineIpHashes = new Set();
   clientsInfo.forEach(v => onlineIpHashes.add(hashValue(v.ip)));
   
@@ -705,11 +646,9 @@ app.get('/api/admin/ip-tracking', requireAdmin, (_, res) => {
   res.json(result);
 });
 
-// Admin notes by username (not IP)
 app.post('/api/admin/note', requireAdmin, (req, res) => {
   const { username, note } = req.body;
   if (!username) return res.status(400).json({ error: 'username required' });
-  // Find the tracking entry for this username
   for (const [hash, data] of Object.entries(ipTracking)) {
     if (data.usernames.includes(username)) {
       data.notes = note || '';
@@ -720,7 +659,6 @@ app.post('/api/admin/note', requireAdmin, (req, res) => {
   res.status(404).json({ error: 'User not found in tracking' });
 });
 
-// === Legal pages (editable by admin) ===
 const LEGAL_FILE = path.join(PUBLIC_DIR, 'legal.json');
 
 function loadLegal() {
@@ -753,7 +691,6 @@ app.post('/api/admin/legal', requireAdmin, (req, res) => {
   res.json({ success: true });
 });
 
-// === Error pages ===
 app.use((req, res) => {
   if (req.accepts('html')) {
     res.status(404).sendFile(path.join(PUBLIC_DIR, 'error.html'));
@@ -771,7 +708,6 @@ app.use((err, req, res, _next) => {
   }
 });
 
-// === WebSocket ===
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
@@ -785,29 +721,22 @@ function broadcast(obj) {
 }
 
 wss.on('connection', (ws, req) => {
-  // Get real IP (supports proxies like ngrok via X-Forwarded-For)
   const forwarded = req.headers['x-forwarded-for'];
   const rawIp = forwarded ? forwarded.split(',')[0].trim() : req.socket.remoteAddress;
   const ip = normalizeIp(rawIp);
 
-  // === Connection security checks ===
-  
-  // Rate limit: too many connections per minute
   if (!checkWsRateLimit(ip)) {
     ws.close(4429, 'Too many connections');
     return;
   }
 
-  // Connection limit per IP
   if (!checkWsConnectionLimit(ip)) {
     ws.close(4429, 'Too many simultaneous connections');
     return;
   }
 
-  // Track connection count
   wsConnectionCount.set(ip, (wsConnectionCount.get(ip) || 0) + 1);
 
-  // Ban check
   if (isIpBanned(ip)) {
     const banEntry = banEntries.find(b => b.ipHash === hashValue(ip));
     const reason = banEntry?.reason || '';
@@ -827,12 +756,10 @@ wss.on('connection', (ws, req) => {
   let registered = false;
   let id = null;
 
-  // Send current client count
   ws.send(JSON.stringify({ type: 'clientCount', count: getChatUserCount() }));
 
   ws.on('message', raw => {
     try {
-      // Reject oversized payloads (max 2KB)
       if (raw.length > 2048) {
         recordFloodViolation(ip);
         return;
@@ -840,19 +767,16 @@ wss.on('connection', (ws, req) => {
 
       const msg = JSON.parse(raw);
 
-      // Only allow known message types
       if (!msg?.type || !['setUsername', 'message', 'joinChannel'].includes(msg.type)) return;
 
       if (msg?.type === 'setUsername') {
         const name = (msg.user || '').trim();
         if (name.length < CONFIG.MIN_USERNAME_LENGTH || name.length > CONFIG.MAX_USERNAME_LENGTH) return;
-        // Validate username: only letters, numbers, spaces, underscores, hyphens
         if (!/^[a-zA-Z0-9\u00C0-\u024F _\-]+$/.test(name)) return;
 
         if (!registered) {
           id = clientIdCounter++;
           const fp = msg.fingerprint || null;
-          // Check if fingerprint is banned
           if (fp && isFpBanned(fp)) {
             const banEntry = banEntries.find(b => b.fpHash === hashValue(fp));
             const reason = banEntry?.reason || '';
@@ -866,20 +790,17 @@ wss.on('connection', (ws, req) => {
           appendConnection(`[${new Date().toISOString()}] CONNECT #${id} ${name} IP=${hashValue(ip)}`);
           registered = true;
 
-          // Send channel list and history for general
           ws.send(JSON.stringify({ type: 'channelsList', channels }));
           const generalHistory = getChannelHistory('general');
           if (generalHistory.length > 0) {
             ws.send(JSON.stringify({ type: 'history', messages: generalHistory, channel: 'general' }));
           }
-          // Send lock status
           if (chatLocked) {
             ws.send(JSON.stringify({ type: 'chatLocked', locked: true }));
           }
 
           broadcastClientCount();
         } else {
-          // Username change
           const info = clientsInfo.get(ws);
           if (info) info.username = sanitize(name);
           trackUser(ip, name);
@@ -906,7 +827,6 @@ wss.on('connection', (ws, req) => {
         const text = (msg.text || '').trim();
         const channelId = msg.channel || 'general';
         if (!text || text.length > CONFIG.MAX_MESSAGE_LENGTH) return;
-        // Validate channel exists
         if (!channels.find(c => c.id === channelId)) return;
 
         const last = ws.lastMsgTime || 0;
@@ -941,7 +861,6 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', () => {
-    // Decrement connection count
     const count = wsConnectionCount.get(ip) || 1;
     if (count <= 1) wsConnectionCount.delete(ip);
     else wsConnectionCount.set(ip, count - 1);
@@ -964,7 +883,6 @@ function broadcastClientCount() {
   broadcast({ type: 'clientCount', count: getChatUserCount() });
 }
 
-// === Start ===
 server.listen(CONFIG.PORT, () => {
   console.log('='.repeat(50));
   console.log(`   ${CONFIG.SERVER_NAME} v${CONFIG.VERSION} - Server started`);

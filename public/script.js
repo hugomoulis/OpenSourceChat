@@ -1,4 +1,3 @@
-// === Chat ===
 let ws;
 let isBanned = false;
 let historyLoaded = {};
@@ -11,13 +10,11 @@ const onlineCountEl = document.getElementById('onlineCount');
 const connectionStatus = document.getElementById('connectionStatus');
 const displayUsername = document.getElementById('displayUsername');
 
-// === Username Modal ===
 const usernameModal = document.getElementById('usernameModal');
 const usernameInput = document.getElementById('usernameInput');
 const usernameBtn = document.getElementById('usernameBtn');
 const usernameError = document.getElementById('usernameError');
 
-// Vérifier si un pseudo est déjà stocké
 const savedUsername = localStorage.getItem('openchat_username');
 if (savedUsername) {
   username = savedUsername;
@@ -50,7 +47,6 @@ function submitUsername() {
   connect();
 }
 
-// === Tabs ===
 function showTab(tab) {
   document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
   const target = document.getElementById('tab-' + tab);
@@ -79,7 +75,6 @@ document.getElementById('navLegal').onclick = () => {
   loadLegalContent();
 };
 
-// === Settings: Change username ===
 document.getElementById('changeUsernameBtn').onclick = changeUsername;
 document.getElementById('newUsernameInput').addEventListener('keydown', e => { if (e.key === 'Enter') changeUsername(); });
 
@@ -98,14 +93,12 @@ function changeUsername() {
   document.getElementById('newUsernameInput').value = '';
   successEl.textContent = t('settings.changeSuccess');
   successEl.style.color = 'var(--success)';
-  // Prévenir le serveur
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'setUsername', user: username }));
   }
   setTimeout(() => { successEl.textContent = ''; }, 3000);
 }
 
-// === WebSocket ===
 function connect() {
   if (isBanned) return;
   if (ws) {
@@ -118,7 +111,6 @@ function connect() {
     addSystemMsg(t('chat.connectedMsg'));
     connectionStatus.innerHTML = '<i class="fas fa-circle"></i> ' + t('chat.connected');
     connectionStatus.classList.remove('disconnected');
-    // Generate or get persistent fingerprint
     let fingerprint = localStorage.getItem('openchat_fp');
     if (!fingerprint) {
       fingerprint = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2) + Date.now().toString(36);
@@ -153,7 +145,6 @@ function connect() {
         ws.onclose = null;
         connectionStatus.innerHTML = '<i class="fas fa-ban"></i> ' + t('chat.banned');
         connectionStatus.classList.add('disconnected');
-        // Disable input
         textEl.disabled = true;
         textEl.placeholder = '';
         sendBtn.disabled = true;
@@ -214,7 +205,6 @@ function connect() {
   ws.onerror = () => {};
 }
 
-// === Messages ===
 function addSystemMsg(text) {
   const div = document.createElement('div');
   div.className = 'msg system';
@@ -261,7 +251,6 @@ function addChatMsg(user, text, time, msgId, color) {
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
 
-  // Send browser notification if not disabled and tab is not focused
   if (user !== username && localStorage.getItem('osc_notif_disabled') !== 'true' && document.hidden) {
     sendBrowserNotif(user, text);
   }
@@ -288,7 +277,6 @@ function sendMessage() {
   textEl.value = '';
 }
 
-// === User Preferences ===
 (function loadPreferences() {
   const notifDisabled = localStorage.getItem('osc_notif_disabled') === 'true';
   const fontSize = localStorage.getItem('osc_fontSize') || 'normal';
@@ -298,7 +286,6 @@ function sendMessage() {
   document.getElementById('settingFontSize').value = fontSize;
   document.getElementById('settingNameColor').value = nameColor;
 
-  // Request notification permission if not disabled
   if (!notifDisabled && 'Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission();
   }
@@ -346,7 +333,6 @@ function showReloadNotice() {
   setTimeout(() => location.reload(), 1500);
 }
 
-// === Channels ===
 function renderChannels(channelList) {
   const container = document.getElementById('channelsList');
   container.innerHTML = channelList.map(c => `
@@ -360,29 +346,23 @@ function switchChannel(channelId) {
   currentChannel = channelId;
   messagesEl.innerHTML = '';
   historyLoaded[channelId] = false;
-  // Update active state — remove from ALL nav buttons
   document.querySelectorAll('.sidebar-nav .nav-btn').forEach(b => b.classList.remove('active'));
   const btn = document.querySelector(`[data-channel="${channelId}"]`);
   if (btn) btn.classList.add('active');
-  // Update header title
   const channelName = btn ? btn.querySelector('span').textContent : channelId;
   document.getElementById('chatTitle').textContent = channelName;
-  // Request history for this channel
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'joinChannel', channel: channelId }));
   }
-  // Show chat tab
   showTab('chat');
   document.getElementById('sidebar').classList.remove('open');
 }
 
-// === Mobile menu ===
 document.getElementById('menuToggle').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('menuToggle2').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('menuToggle3').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 document.getElementById('menuToggle4').onclick = () => document.getElementById('sidebar').classList.toggle('open');
 
-// Close sidebar when clicking outside on mobile
 document.addEventListener('click', (e) => {
   const sidebar = document.getElementById('sidebar');
   if (sidebar.classList.contains('open') && !sidebar.contains(e.target) && !e.target.closest('.menu-toggle')) {
@@ -390,7 +370,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// === Legal content ===
 let currentLegalKey = 'legalNotice';
 
 async function loadLegalContent() {
@@ -416,7 +395,6 @@ async function loadLegalContent() {
   }
 }
 
-// Legal tabs
 document.getElementById('legalTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('.legal-tab');
   if (!btn) return;
@@ -426,18 +404,15 @@ document.getElementById('legalTabs').addEventListener('click', (e) => {
   loadLegalContent();
 });
 
-// === Load server config (name, version, limits, theme, features) ===
 (async function loadConfig() {
   try {
     const res = await fetch('/api/config');
     const config = await res.json();
 
-    // Server name & version
     document.querySelectorAll('.server-name').forEach(el => el.textContent = config.serverName);
     document.querySelectorAll('.server-version').forEach(el => el.textContent = config.version);
     document.title = config.serverName;
 
-    // Apply theme
     if (config.theme) {
       const root = document.documentElement;
       const t = config.theme;
@@ -455,7 +430,6 @@ document.getElementById('legalTabs').addEventListener('click', (e) => {
       if (t.border) root.style.setProperty('--border', t.border);
     }
 
-    // Features toggle
     if (config.features) {
       if (!config.features.showLegal) {
         const btn = document.getElementById('navLegal');
@@ -471,7 +445,6 @@ document.getElementById('legalTabs').addEventListener('click', (e) => {
       }
     }
 
-    // Credits
     if (config.credits) {
       if (!config.credits.enabled) {
         const btn = document.getElementById('navCredits');

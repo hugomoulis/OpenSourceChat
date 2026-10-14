@@ -1,14 +1,9 @@
 #!/usr/bin/env node
 
-/**
- * OpenSourceChat Launcher
- */
-
 const path = require('path');
 const http = require('http');
 const readline = require('readline');
 
-// Colors for console
 const colors = {
   reset: '\x1b[0m',
   bright: '\x1b[1m',
@@ -65,7 +60,6 @@ function banner() {
   console.log('');
 }
 
-// Get port from config
 function getPort() {
   try {
     const configPath = require.resolve('./config.js');
@@ -74,7 +68,6 @@ function getPort() {
   } catch { return 80; }
 }
 
-// Garder une référence au serveur pour pouvoir le fermer
 let serverInstance = null;
 
 function startServer() {
@@ -103,7 +96,6 @@ async function main() {
     await killPort(port);
     startServer();
 
-    // Poll connected clients
     let lastDisplay = '';
     let pollInterval = setInterval(() => {
       http.get(`http://localhost:${port}/api/stats`, res => {
@@ -131,7 +123,6 @@ async function main() {
       }).on('error', () => {});
     }, 3000);
 
-    // === Console commands ===
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: '' });
 
     rl.on('line', async (line) => {
