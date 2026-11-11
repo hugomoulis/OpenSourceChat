@@ -8,7 +8,7 @@
 module.exports = {
 
   // ─── Server ────────────────────────────────────────────────
-  PORT: 80,                        // Server port (80 = HTTP default, needs admin rights)
+  PORT: parseInt(process.env.PORT) || 80,
   ADMIN_PASSWORD: 'admin',         // Password for the /admin panel
 
   // ─── Messages ──────────────────────────────────────────────

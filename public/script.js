@@ -265,6 +265,31 @@ function sendBrowserNotif(user, text) {
   }
 }
 
+const EMOJIS = ['😀','😂','😍','🥰','😎','😭','😅','🤔','😱','🙄','😡','🥺','😏','🤣','😊','😴','🤯','😤','🥳','🫡','👍','👎','❤️','🔥','✅','💀','🎉','🙏','💪','🤝','👀','💯','😈','👋','🤦'];
+
+const emojiBtn = document.getElementById('emojiBtn');
+const emojiPicker = document.getElementById('emojiPicker');
+
+emojiPicker.innerHTML = EMOJIS.map(e => `<button onclick="insertEmoji('${e}')">${e}</button>`).join('');
+
+emojiBtn.onclick = (e) => {
+  e.stopPropagation();
+  emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'grid' : 'none';
+};
+
+document.addEventListener('click', () => { emojiPicker.style.display = 'none'; });
+emojiPicker.addEventListener('click', (e) => e.stopPropagation());
+
+function insertEmoji(emoji) {
+  const input = document.getElementById('text');
+  const pos = input.selectionStart;
+  const val = input.value;
+  input.value = val.slice(0, pos) + emoji + val.slice(pos);
+  input.selectionStart = input.selectionEnd = pos + emoji.length;
+  input.focus();
+  emojiPicker.style.display = 'none';
+}
+
 sendBtn.onclick = () => sendMessage();
 textEl.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
 
