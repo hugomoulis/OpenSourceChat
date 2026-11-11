@@ -106,7 +106,7 @@ function connect() {
     ws.onerror = null;
     try { ws.close(); } catch {}
   }
-  ws = new WebSocket(`ws://${location.host}`);
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`);
   ws.onopen = () => {
     addSystemMsg(t('chat.connectedMsg'));
     connectionStatus.innerHTML = '<i class="fas fa-circle"></i> ' + t('chat.connected');

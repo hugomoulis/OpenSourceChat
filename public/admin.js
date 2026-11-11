@@ -13,7 +13,7 @@ const onlineCountEl = document.getElementById('onlineCount');
 
 let ws;
 function connectWs() {
-  ws = new WebSocket(`ws://${location.host}`);
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`);
   ws.onmessage = e => {
     try {
       const msg = JSON.parse(e.data);
