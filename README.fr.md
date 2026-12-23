@@ -1,12 +1,21 @@
-<div align="center">
+<table>
+  <tr>
+    <td>
+      <h1>OpenSourceChat</h1>
+    </td>
+    <td align="right" valign="middle">
+      <a href="README.md">🇬🇧 English</a> |
+      <a href="README.fr.md">🇫🇷 Français</a>
+    </td>
+  </tr>
+</table>
 
-<a href="README.md">🇬🇧 English</a>　|　<a href="README.fr.md">🇫🇷 Français</a>
+Un chat léger, auto-hébergé et en temps réel. Nécessite Node.js 20+.
 
-</div>
-
-# OpenSourceChat
-
-Un chat léger, auto-hébergé et en temps réel. Nécessite Node.js 20 ou supérieur.
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Licence](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Auto-hébergé](https://img.shields.io/badge/Self--hosted-Yes-success)](#deploiement-production)
+[![Temps réel](https://img.shields.io/badge/Chat-Real--time-6c5ce7)](#fonctionnalites-utilisateur)
 
 ---
 
