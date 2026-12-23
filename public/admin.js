@@ -11,6 +11,37 @@ const onlineCountEl = document.getElementById('onlineCount');
   } catch {}
 })();
 
+function esc(value) {
+  const map = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' };
+  return String(value).replace(/[<>&"']/g, c => map[c]);
+}
+
+function post(url, body) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken },
+    body: JSON.stringify(body || {})
+  });
+}
+
+const clickActions = {
+  warn: el => warnById(Number(el.dataset.id)),
+  kick: el => kickById(Number(el.dataset.id)),
+  ban: el => banById(Number(el.dataset.id)),
+  banName: el => banUser(el.dataset.name),
+  delete: el => deleteMessage(Number(el.dataset.id)),
+  unban: el => unbanEntry(Number(el.dataset.id)),
+  channel: el => deleteChannel(el.dataset.name),
+  legal: el => showLegalTab(el)
+};
+
+document.addEventListener('click', e => {
+  const legalTab = e.target.closest('[data-legal]');
+  if (legalTab) return clickActions.legal(legalTab);
+  const el = e.target.closest('[data-action]');
+  if (el && !el.disabled) clickActions[el.dataset.action](el);
+});
+
 let ws;
 function connectWs() {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`);
@@ -104,13 +135,13 @@ async function loadClients() {
         return `
         <div class="client-item">
           <div class="client-info">
-            <span class="client-name"><span class="online-badge">●</span> ${c.username}</span>
-            ${allNames.length > 1 ? `<span class="client-fp">${t('admin.alsoKnownAs')} ${allNames.filter(n => n !== c.username).join(', ')}</span>` : ''}
+            <span class="client-name"><span class="online-badge">●</span> ${esc(c.username)}</span>
+            ${allNames.length > 1 ? `<span class="client-fp">${t('admin.alsoKnownAs')} ${esc(allNames.filter(n => n !== c.username).join(', '))}</span>` : ''}
           </div>
           <div class="client-actions">
-            <button class="btn-msg-action warn" onclick="warnById(${c.id})" title="${t('admin.warnPrompt')}"><i class="fas fa-bullhorn"></i></button>
-            <button class="btn-msg-action kick" onclick="kickById(${c.id})" title="${t('admin.kickBtn')}"><i class="fas fa-shoe-prints"></i></button>
-            <button class="btn-msg-action ban" onclick="banById(${c.id})" title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
+            <button class="btn-msg-action warn" data-action="warn" data-id="${c.id}" title="${t('admin.warnPrompt')}"><i class="fas fa-bullhorn"></i></button>
+            <button class="btn-msg-action kick" data-action="kick" data-id="${c.id}" title="${t('admin.kickBtn')}"><i class="fas fa-shoe-prints"></i></button>
+            <button class="btn-msg-action ban" data-action="ban" data-id="${c.id}" title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
           </div>
         </div>`;
       }).join('');
@@ -127,14 +158,14 @@ async function loadClients() {
         return `
         <div class="client-item tracking-item">
           <div class="client-info">
-            <span class="client-name"><span class="offline-badge">○</span> ${lastName}${bannedBadge}</span>
-            ${e.usernames.length > 1 ? `<span class="client-fp">${t('admin.allPseudos')} ${e.usernames.join(', ')}</span>` : ''}
+            <span class="client-name"><span class="offline-badge">○</span> ${esc(lastName)}${bannedBadge}</span>
+            ${e.usernames.length > 1 ? `<span class="client-fp">${t('admin.allPseudos')} ${esc(e.usernames.join(', '))}</span>` : ''}
             <span class="client-ip">${t('admin.lastSeen')} ${e.lastSeen ? new Date(e.lastSeen).toLocaleString() : '—'}</span>
           </div>
           <div class="client-actions">
             <button class="btn-msg-action warn disabled" disabled title="${t('admin.offline')}"><i class="fas fa-bullhorn"></i></button>
             <button class="btn-msg-action kick disabled" disabled title="${t('admin.offline')}"><i class="fas fa-shoe-prints"></i></button>
-            <button class="btn-msg-action ban ${e.banned ? 'disabled' : ''}" ${e.banned ? 'disabled' : `onclick="banUser('${lastName}')"`} title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
+            <button class="btn-msg-action ban ${e.banned ? 'disabled' : ''}" ${e.banned ? 'disabled' : `data-action="banName" data-name="${esc(lastName)}"`} title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
           </div>
         </div>`;
       }).join('');
@@ -162,15 +193,15 @@ async function loadMessages() {
         <div class="message-admin-content">
           <span class="message-admin-author">${m.user}</span>
           <span class="message-admin-time">${time}</span>
-          <span class="msg-channel-badge">#${m.channel || 'general'}</span>
+          <span class="msg-channel-badge">#${esc(m.channel || 'general')}</span>
           ${isOnline ? '<span class="online-badge">●</span>' : '<span class="offline-badge">○</span>'}
           <p class="message-admin-text">${m.text}</p>
         </div>
         <div class="message-admin-actions">
-          <button class="btn-msg-action warn ${disabledClass}" onclick="warnById(${m.sessionId})" ${disabledAttr} title="${t('admin.warnPrompt')}"><i class="fas fa-bullhorn"></i></button>
-          <button class="btn-msg-action kick ${disabledClass}" onclick="kickById(${m.sessionId})" ${disabledAttr} title="${t('admin.kickBtn')}"><i class="fas fa-shoe-prints"></i></button>
-          <button class="btn-msg-action ban" onclick="${isOnline ? `banById(${m.sessionId})` : `banUser('${m.user}')`}" title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
-          <button class="btn-msg-action delete" onclick="deleteMessage(${m.id})" title="Delete"><i class="fas fa-trash"></i></button>
+          <button class="btn-msg-action warn ${disabledClass}" data-action="warn" data-id="${m.sessionId}" ${disabledAttr} title="${t('admin.warnPrompt')}"><i class="fas fa-bullhorn"></i></button>
+          <button class="btn-msg-action kick ${disabledClass}" data-action="kick" data-id="${m.sessionId}" ${disabledAttr} title="${t('admin.kickBtn')}"><i class="fas fa-shoe-prints"></i></button>
+          <button class="btn-msg-action ban" ${isOnline ? `data-action="ban" data-id="${m.sessionId}"` : `data-action="banName" data-name="${m.user}"`} title="${t('admin.banBtn')}"><i class="fas fa-ban"></i></button>
+          <button class="btn-msg-action delete" data-action="delete" data-id="${m.id}" title="Delete"><i class="fas fa-trash"></i></button>
         </div>
       </div>`;
     }).join('');
@@ -287,13 +318,13 @@ async function loadBans() {
     list.innerHTML = entries.map(b => `
       <div class="ban-item">
         <div class="ban-info">
-          <span class="ban-username"><i class="fas fa-user"></i> ${b.username}</span>
+          <span class="ban-username"><i class="fas fa-user"></i> ${esc(b.username)}</span>
           <span class="ban-details">
-            <span class="ban-badge">${b.reason}</span>
+            <span class="ban-badge">${esc(b.reason)}</span>
           </span>
           <span class="ban-date">${new Date(b.date).toLocaleDateString()}</span>
         </div>
-        <button class="btn-unban" onclick="unbanEntry(${b.index})"><i class="fas fa-check"></i> ${t('admin.unbanBtn')}</button>
+        <button class="btn-unban" data-action="unban" data-id="${b.index}"><i class="fas fa-check"></i> ${t('admin.unbanBtn')}</button>
       </div>
     `).join('');
   } catch {}
@@ -326,21 +357,21 @@ async function loadLockStatus() {
 document.getElementById('clearChatBtn').onclick = async () => {
   if (!confirm(t('admin.clearChatConfirm'))) return;
   try {
-    await fetch('/api/admin/clear-chat', { method: 'POST' });
+    await post('/api/admin/clear-chat');
     loadMessages();
   } catch {}
 };
 
 document.getElementById('lockChatBtn').onclick = async () => {
   try {
-    await fetch('/api/admin/lock', { method: 'POST' });
+    await post('/api/admin/lock');
     loadLockStatus();
   } catch {}
 };
 
 document.getElementById('unlockChatBtn').onclick = async () => {
   try {
-    await fetch('/api/admin/unlock', { method: 'POST' });
+    await post('/api/admin/unlock');
     loadLockStatus();
   } catch {}
 };
@@ -348,7 +379,7 @@ document.getElementById('unlockChatBtn').onclick = async () => {
 document.getElementById('clearLogsBtn').onclick = async () => {
   if (!confirm(t('admin.clearLogsConfirm'))) return;
   try {
-    await fetch('/api/admin/clear-logs', { method: 'POST' });
+    await post('/api/admin/clear-logs');
     alert(t('admin.logsCleared'));
   } catch {}
 };
@@ -362,10 +393,10 @@ async function loadAdminChannels() {
     list.innerHTML = channels.map(c => `
       <div class="client-item">
         <div class="client-info">
-          <span class="client-name"><i class="fas fa-hashtag"></i> ${c.name}</span>
-          <span class="client-ip">${c.id}</span>
+          <span class="client-name"><i class="fas fa-hashtag"></i> ${esc(c.name)}</span>
+          <span class="client-ip">${esc(c.id)}</span>
         </div>
-        ${c.id !== 'general' ? `<button class="btn-msg-action delete" onclick="deleteChannel('${c.id}')"><i class="fas fa-trash"></i></button>` : ''}
+        ${c.id !== 'general' ? `<button class="btn-msg-action delete" data-action="channel" data-name="${esc(c.id)}"><i class="fas fa-trash"></i></button>` : ''}
       </div>
     `).join('');
   } catch {}
@@ -412,10 +443,11 @@ async function loadLegalData() {
   } catch {}
 }
 
-function showLegalTab(key) {
+function showLegalTab(tab) {
+  const key = tab.dataset.legal;
   currentLegalTab = key;
   document.querySelectorAll('.legal-tab').forEach(b => b.classList.remove('active'));
-  event.target.classList.add('active');
+  tab.classList.add('active');
   document.getElementById('legalEditor').value = legalData[key] || '';
   document.getElementById('legalSaveStatus').textContent = '';
 }
@@ -446,4 +478,4 @@ setInterval(() => {
     loadClients();
     loadMessages();
   }
-}, 500);
+}, 3000);

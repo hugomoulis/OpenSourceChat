@@ -1,11 +1,11 @@
 # OpenSourceChat
 
-Lightweight, self-hosted, real-time chat. Requires Node.js 18+.
+Lightweight, self-hosted, real-time chat. Requires Node.js 20+.
 
 ## Quick Start
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) 18+
+- [Node.js](https://nodejs.org/) 20+
 
 ### Windows
 ```
@@ -20,18 +20,22 @@ npm install
 npm start
 ```
 
-Then open `http://localhost`.
+The console asks for the admin password at every start and every `reload` (8 characters minimum). Then open `http://localhost`.
+
+Run the tests with `npm test`.
 
 ## Configuration
 
 ### 1. `config.js`: server settings
 
-Edit this file and type `reload` in the console. No restart needed.
+Edit this file and type `reload` in the console.
 
 ```js
 module.exports = {
   PORT: 80,                        // Server port
-  ADMIN_PASSWORD: 'changeme',      // CHANGE THIS: admin panel password
+  TRUST_PROXY: false,              // true only behind your own reverse proxy
+  ALLOWED_ORIGINS: [],             // Extra allowed origins
+  LOG_RETENTION_DAYS: 30,          // Data older than this is deleted
   SERVER_NAME: 'My Chat',          // Name shown everywhere in the UI
   LANG: 'fr',                      // 'fr' or 'en'
   VERSION: '1.0.0',                // Shown in credits
@@ -89,16 +93,16 @@ Go to `/admin` → "Channels" tab. Create/delete chat channels. The "General" ch
 
 | Feature | Description |
 |---------|-------------|
-| Admin token auth | All `/api/admin/*` require valid token |
-| Session expiration | Admin token expires after 1 hour |
+| Admin password | Asked in the console at each start, never written to disk |
+| Admin token auth | All `/api/admin/*` routes except login require a token, valid 1 hour |
 | Anti-bruteforce | 5 failed logins, then 5 min lockout |
-| Anti-flood | Max 3 WS per IP, 10 connections/min, auto-ban |
-| Rate limiting | 1 msg/sec per user, violations counted |
-| Input validation | Username regex, color hex only, payload size limit |
-| Helmet headers | CSP, HSTS, X-Frame-Options, etc. |
-| CORS | Same-origin enforcement |
-| IP/FP hashing | SHA-256, never stored or exposed in clear |
-| No raw data in API | Admin sees usernames only, never IPs |
+| Anti-flood | Per-IP connection limits, per-connection frame limit, auto-ban |
+| Input validation | Username pattern, color format, 2 KB message frames |
+| Headers | Content Security Policy, HSTS (effective over HTTPS), X-Frame-Options |
+| Origin check | WebSocket connections from other web origins are refused |
+| IP hashing | HMAC-SHA256 with a secret generated in `.secret` (keep it private) |
+
+`X-Forwarded-For` is ignored unless `TRUST_PROXY` is `true`.
 
 ## Admin Panel (`/admin`)
 
@@ -117,11 +121,15 @@ Password-protected. Features:
 
 ```bash
 npm install -g pm2
-pm2 start launcher.js --name opensourcechat
-pm2 save && pm2 startup
+ADMIN_PASSWORD="a-long-password" pm2 start server.js --name opensourcechat
+pm2 startup
 ```
 
+Without an interactive console, the password is read from the `ADMIN_PASSWORD` environment variable. Avoid `pm2 save`, which would write it to disk.
+
 ### HTTPS (Nginx)
+
+Set `TRUST_PROXY: true` in `config.js`, and keep the Node port closed to the outside.
 ```nginx
 server {
     listen 443 ssl;
@@ -132,7 +140,9 @@ server {
     location / {
         proxy_pass http://127.0.0.1:80;
         proxy_http_version 1.1;
+        proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Connection "upgrade";
         proxy_set_header X-Forwarded-For $remote_addr;
     }
@@ -168,7 +178,9 @@ OpenSourceChat/
 ├── START.bat             # Windows launcher
 ├── config.js             # EDIT THIS: all settings
 ├── launcher.js           # Console with commands
-├── server.js             # Server logic
+├── server.js             # Server entry point
+├── lib/                  # Chat, routes, storage, security
+├── test/                 # Automated tests
 ├── package.json
 ├── public/
 │   ├── index.html        # Chat UI
@@ -179,23 +191,20 @@ OpenSourceChat/
 │   ├── legal.json        # Legal content (edit via admin)
 │   ├── error.html        # 404/500
 │   ├── i18n.js           # Translations
-│   ├── style.css
-│   └── robots.txt
+│   └── style.css
 ├── LICENSE
 └── .gitignore
 ```
 
 Auto-generated at runtime (gitignored):
-`logs.txt`, `connections.txt`, `history.json`, `bans.json`, `ip_tracking.json`, `channels.json`
+`logs.txt`, `connections.txt`, `history.json`, `bans.json`, `ip_tracking.json`, `channels.json`, `.secret`
 
-## Privacy (GDPR)
+## Privacy
 
-- Zero raw IP/fingerprint stored or exposed anywhere
-- All identifiers hashed (SHA-256, salted)
-- No cookies, no tracking, no analytics, no third-parties
-- Admin moderation works without personal data
-- Users notified when banned (with reason)
-- Data deletable via admin panel or `reset` command
+- IP addresses and fingerprints are stored only as keyed hashes (pseudonymised data, still personal data under GDPR)
+- No cookies, analytics or third-party requests; libraries are served by your instance
+- Settings, username and a random fingerprint are kept in the browser's local storage
+- Messages, logs and tracking are deleted after `LOG_RETENTION_DAYS`; bans are kept until removed
 
 ## License
 

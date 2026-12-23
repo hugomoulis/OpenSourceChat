@@ -1,231 +1,97 @@
 #!/usr/bin/env node
 
-const path = require('path');
-const http = require('http');
 const readline = require('readline');
+const { start, banner } = require('./server');
+const { askAdminPassword } = require('./lib/password');
 
 const colors = {
   reset: '\x1b[0m',
-  bright: '\x1b[1m',
   cyan: '\x1b[36m',
   green: '\x1b[32m',
   yellow: '\x1b[33m',
   red: '\x1b[31m',
-  magenta: '\x1b[35m',
-  dim: '\x1b[2m'
+  dim: '\x1b[2m',
 };
 
-function log(color, prefix, msg) {
+let app = null;
+let console_ = null;
+let poll = null;
+let lastUsers = '';
+
+function log(color, prefix, message) {
   const time = new Date().toLocaleTimeString('fr-FR');
-  console.log(`${colors.dim}[${time}]${colors.reset} ${color}${prefix}${colors.reset} ${msg}`);
+  console.log(`${colors.dim}[${time}]${colors.reset} ${color}${prefix}${colors.reset} ${message}`);
 }
 
-function pause() {
-  return new Promise(resolve => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    console.log('');
-    rl.question('Press Enter to close...', () => { rl.close(); resolve(); });
-  });
+function showUsers() {
+  const users = app.users();
+  const snapshot = JSON.stringify(users);
+  if (snapshot === lastUsers) return;
+  lastUsers = snapshot;
+  log(colors.green, '[USERS]', `${users.length} user(s) connected:`);
+  users.forEach(user => console.log(`         ${colors.cyan}#${user.id}${colors.reset} ${user.username}`));
 }
 
-async function killPort(port) {
-  return new Promise(resolve => {
-    const { exec } = require('child_process');
-    exec(`netstat -ano | findstr ":${port}" | findstr "LISTENING"`, (err, stdout) => {
-      if (!stdout) { resolve(); return; }
-      const lines = stdout.trim().split('\n');
-      const pids = new Set();
-      lines.forEach(line => {
-        const parts = line.trim().split(/\s+/);
-        const pid = parts[parts.length - 1];
-        if (pid && pid !== '0' && pid !== String(process.pid)) pids.add(pid);
-      });
-      if (pids.size === 0) { resolve(); return; }
-      log(colors.yellow, '[INIT]', `Port ${port} in use, freeing...`);
-      pids.forEach(pid => {
-        try { require('child_process').execSync(`taskkill /PID ${pid} /F`, { stdio: 'ignore' }); } catch {}
-      });
-      setTimeout(resolve, 1000);
-    });
-  });
-}
-
-function banner() {
-  console.clear();
-  console.log(colors.cyan + colors.bright);
-  console.log('  ╔══════════════════════════════════════════╗');
-  console.log('  ║         OpenSourceChat Server             ║');
-  console.log('  ╚══════════════════════════════════════════╝');
-  console.log(colors.reset);
-  console.log('');
-}
-
-function getPort() {
+async function boot() {
+  const password = await askAdminPassword();
   try {
-    const configPath = require.resolve('./config.js');
-    delete require.cache[configPath];
-    return require('./config.js').PORT || 80;
-  } catch { return 80; }
+    app = await start({ password });
+  } catch (error) {
+    if (error.code !== 'EADDRINUSE') throw error;
+    throw new Error(`Port ${error.port} is already in use. Close the other program or change PORT in config.js.`);
+  }
+  banner(app);
+  lastUsers = '[]';
+  poll = setInterval(showUsers, 3000);
+  listen();
 }
 
-let serverInstance = null;
-
-function startServer() {
-  const serverPath = require.resolve('./server.js');
-  delete require.cache[serverPath];
-  serverInstance = require('./server.js');
+async function shutdown() {
+  clearInterval(poll);
+  if (app) await app.close();
+  app = null;
 }
 
-function stopServer() {
-  return new Promise((resolve) => {
-    if (serverInstance && serverInstance.close) {
-      serverInstance.close(() => resolve());
-      setTimeout(resolve, 2000);
-    } else {
-      resolve();
-    }
-  });
+function help() {
+  console.log(`  ${colors.green}reload${colors.reset}  Restart the server (reloads config, asks for a new password)`);
+  console.log(`  ${colors.green}reset${colors.reset}   Delete all data (messages, logs, bans, tracking)`);
+  console.log(`  ${colors.green}stop${colors.reset}    Stop the server`);
+  console.log(`  ${colors.green}clear${colors.reset}   Clear the console`);
+  console.log(`  ${colors.green}help${colors.reset}    Show this help`);
 }
 
-async function main() {
-  try {
-    banner();
-    log(colors.yellow, '[INIT]', 'Starting server...');
-
-    const port = getPort();
-    await killPort(port);
-    startServer();
-
-    let lastDisplay = '';
-    let pollInterval = setInterval(() => {
-      http.get(`http://localhost:${port}/api/stats`, res => {
-        let data = '';
-        res.on('data', chunk => data += chunk);
-        res.on('end', () => {
-          try {
-            const parsed = JSON.parse(data); const clients = parsed.users || [];
-            const display = JSON.stringify(clients);
-            if (display !== lastDisplay) {
-              lastDisplay = display;
-              console.log('');
-              log(colors.green, '[USERS]', `${clients.length} user(s) connected:`);
-              if (clients.length > 0) {
-                clients.forEach(c => {
-                  console.log(`         ${colors.cyan}#${c.id}${colors.reset} ${c.username}`);
-                });
-              } else {
-                console.log(`         ${colors.dim}No users${colors.reset}`);
-              }
-              console.log('');
-            }
-          } catch {}
-        });
-      }).on('error', () => {});
-    }, 3000);
-
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: '' });
-
-    rl.on('line', async (line) => {
-      const cmd = line.trim().toLowerCase();
-
-      if (cmd === 'reload' || cmd === 'restart') {
-        log(colors.yellow, '[RELOAD]', 'Stopping server...');
-        clearInterval(pollInterval);
-        await stopServer();
-        log(colors.yellow, '[RELOAD]', 'Restarting...');
-        banner();
-        log(colors.yellow, '[RELOAD]', 'Starting server...');
-        await killPort(getPort());
-        startServer();
-        lastDisplay = '';
-        pollInterval = setInterval(() => {
-          http.get(`http://localhost:${port}/api/stats`, res => {
-            let data = '';
-            res.on('data', chunk => data += chunk);
-            res.on('end', () => {
-              try {
-                const parsed = JSON.parse(data); const clients = parsed.users || [];
-                const display = JSON.stringify(clients);
-                if (display !== lastDisplay) {
-                  lastDisplay = display;
-                  console.log('');
-                  log(colors.green, '[USERS]', `${clients.length} user(s) connected:`);
-                  if (clients.length > 0) {
-                    clients.forEach(c => {
-                      console.log(`         ${colors.cyan}#${c.id}${colors.reset} ${c.username}`);
-                    });
-                  } else {
-                    console.log(`         ${colors.dim}No users${colors.reset}`);
-                  }
-                  console.log('');
-                }
-              } catch {}
-            });
-          }).on('error', () => {});
-        }, 3000);
-        log(colors.green, '[RELOAD]', 'Server restarted!');
-      }
-      else if (cmd === 'stop' || cmd === 'exit' || cmd === 'quit') {
-        log(colors.red, '[STOP]', 'Stopping server...');
-        process.exit(0);
-      }
-      else if (cmd === 'clear' || cmd === 'cls') {
-        banner();
-      }
-      else if (cmd === 'help') {
-        console.log('');
-        console.log(`  ${colors.cyan}Available commands:${colors.reset}`);
-        console.log(`    ${colors.green}reload${colors.reset}  — Restart the server (reloads config)`);
-        console.log(`    ${colors.green}reset${colors.reset}   — Delete all data (messages, logs, bans, tracking)`);
-        console.log(`    ${colors.green}stop${colors.reset}    — Stop the server`);
-        console.log(`    ${colors.green}clear${colors.reset}   — Clear the console`);
-        console.log(`    ${colors.green}help${colors.reset}    — Show this help`);
-        console.log('');
-      }
-      else if (cmd === 'reset') {
-        const fs = require('fs');
-        const path = require('path');
-        const base = process.cwd();
-        const files = ['logs.txt', 'connections.txt', 'history.json', 'ip_tracking.json', 'bans.json'];
-        files.forEach(f => {
-          const p = path.join(base, f);
-          try {
-            if (f.endsWith('.json')) fs.writeFileSync(p, f === 'history.json' ? '{}' : (f === 'ip_tracking.json' ? '{}' : '[]'), 'utf8');
-            else fs.writeFileSync(p, '', 'utf8');
-          } catch {}
-        });
-        log(colors.yellow, '[RESET]', 'All data cleared (messages, logs, bans, tracking)');
-        log(colors.yellow, '[RESET]', 'Type "reload" to apply');
-      }
-      else if (cmd) {
-        log(colors.red, '[?]', `Unknown command: "${cmd}". Type "help" for the list.`);
-      }
-    });
-
-  } catch (err) {
-    console.log('');
-    console.log(colors.red + '  ERREUR: ' + colors.reset + err.message);
-    console.log('');
-    console.log(colors.dim + err.stack + colors.reset);
-    await pause();
-    process.exit(1);
+async function run(command) {
+  if (command === 'reload' || command === 'restart') {
+    console_.close();
+    console_ = null;
+    log(colors.yellow, '[RELOAD]', 'Restarting...');
+    await shutdown();
+    await boot();
+  } else if (['stop', 'exit', 'quit'].includes(command)) {
+    await shutdown();
+    process.exit(0);
+  } else if (command === 'reset') {
+    app.reset();
+    log(colors.yellow, '[RESET]', 'All data cleared (messages, logs, bans, tracking)');
+  } else if (command === 'clear' || command === 'cls') {
+    console.clear();
+  } else if (command === 'help') {
+    help();
+  } else if (command) {
+    log(colors.red, '[?]', `Unknown command: "${command}". Type "help" for the list.`);
   }
 }
 
-process.on('uncaughtException', async (err) => {
-  console.log('');
-  console.log(colors.red + '  ERREUR CRITIQUE: ' + colors.reset + err.message);
-  console.log('');
-  console.log(colors.dim + err.stack + colors.reset);
-  await pause();
-  process.exit(1);
-});
+function listen() {
+  if (!process.stdin.isTTY) return;
+  console_ = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: '' });
+  console_.on('line', line => run(line.trim().toLowerCase()).catch(fail));
+  console_.on('SIGINT', () => run('stop'));
+}
 
-process.on('unhandledRejection', async (err) => {
-  console.log('');
-  console.log(colors.red + '  ERREUR: ' + colors.reset + (err?.message || err));
-  await pause();
+function fail(error) {
+  console.error(`${colors.red}ERROR:${colors.reset} ${error.message}`);
   process.exit(1);
-});
+}
 
-main();
+boot().catch(fail);

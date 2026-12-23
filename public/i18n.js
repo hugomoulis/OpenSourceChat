@@ -37,6 +37,7 @@ const LANGS = {
       button: 'Rejoindre',
       errorEmpty: 'Tu dois entrer un pseudo.',
       errorTooShort: 'Pseudo trop court (min 2 caractères).',
+      errorInvalid: 'Lettres, chiffres, espaces, - et _ uniquement (20 max).',
     },
     settings: {
       title: 'Paramètres',
@@ -169,6 +170,7 @@ const LANGS = {
       button: 'Join',
       errorEmpty: 'You must enter a username.',
       errorTooShort: 'Username too short (min 2 characters).',
+      errorInvalid: 'Letters, digits, spaces, - and _ only (20 max).',
     },
     settings: {
       title: 'Settings',

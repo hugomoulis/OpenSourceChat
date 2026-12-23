@@ -15,8 +15,27 @@ const usernameInput = document.getElementById('usernameInput');
 const usernameBtn = document.getElementById('usernameBtn');
 const usernameError = document.getElementById('usernameError');
 
+const USERNAME_PATTERN = /^[a-zA-Z0-9\u00C0-\u024F _-]{2,20}$/;
+
+function escapeHtml(value) {
+  const map = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' };
+  return String(value).replace(/[<>&"']/g, c => map[c]);
+}
+
+function askUsername(message) {
+  usernameError.textContent = message;
+  usernameModal.style.display = '';
+}
+
+function saveUsername(value) {
+  username = value;
+  localStorage.setItem('openchat_username', username);
+  displayUsername.textContent = username;
+  document.getElementById('settingsCurrentName').textContent = username;
+}
+
 const savedUsername = localStorage.getItem('openchat_username');
-if (savedUsername) {
+if (savedUsername && USERNAME_PATTERN.test(savedUsername)) {
   username = savedUsername;
   displayUsername.textContent = username;
   document.getElementById('settingsCurrentName').textContent = username;
@@ -38,10 +57,11 @@ function submitUsername() {
     usernameError.textContent = t('username.errorTooShort');
     return;
   }
-  username = val;
-  localStorage.setItem('openchat_username', username);
-  displayUsername.textContent = username;
-  document.getElementById('settingsCurrentName').textContent = username;
+  if (!USERNAME_PATTERN.test(val)) {
+    usernameError.textContent = t('username.errorInvalid');
+    return;
+  }
+  saveUsername(val);
   usernameModal.style.display = 'none';
   showTab('chat');
   connect();
@@ -86,10 +106,12 @@ function changeUsername() {
     successEl.style.color = 'var(--danger)';
     return;
   }
-  username = val;
-  localStorage.setItem('openchat_username', username);
-  displayUsername.textContent = username;
-  document.getElementById('settingsCurrentName').textContent = username;
+  if (!USERNAME_PATTERN.test(val)) {
+    successEl.textContent = t('username.errorInvalid');
+    successEl.style.color = 'var(--danger)';
+    return;
+  }
+  saveUsername(val);
   document.getElementById('newUsernameInput').value = '';
   successEl.textContent = t('settings.changeSuccess');
   successEl.style.color = 'var(--success)';
@@ -121,6 +143,10 @@ function connect() {
   ws.onmessage = e => {
     try {
       const msg = JSON.parse(e.data);
+      if (msg.type === 'usernameRejected') {
+        if (msg.current) saveUsername(msg.current);
+        else askUsername(t('username.errorInvalid'));
+      }
       if (msg.type === 'message') {
         if (msg.channel === currentChannel) addChatMsg(msg.user, msg.text, msg.time, msg.id, msg.color);
       }
@@ -154,8 +180,7 @@ function connect() {
         ws.onclose = null;
         connectionStatus.innerHTML = '<i class="fas fa-shoe-prints"></i> ' + t('chat.kicked');
         connectionStatus.classList.add('disconnected');
-        const match = msg.message.match(/(\d+) secondes/);
-        const delay = match ? parseInt(match[1]) * 1000 : 15000;
+        const delay = (msg.seconds || 15) * 1000;
         setTimeout(() => {
           connectionStatus.innerHTML = '<i class="fas fa-circle"></i> ' + t('chat.reconnecting');
           connect();
@@ -216,7 +241,7 @@ function addSystemMsg(text) {
 function addBanMsg(text) {
   const div = document.createElement('div');
   div.className = 'msg banned';
-  div.innerHTML = `<i class="fas fa-ban"></i> ${text}`;
+  div.innerHTML = `<i class="fas fa-ban"></i> ${escapeHtml(text)}`;
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
@@ -224,7 +249,7 @@ function addBanMsg(text) {
 function addKickMsg(text) {
   const div = document.createElement('div');
   div.className = 'msg kicked';
-  div.innerHTML = `<i class="fas fa-shoe-prints"></i> ${text}`;
+  div.innerHTML = `<i class="fas fa-shoe-prints"></i> ${escapeHtml(text)}`;
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
@@ -232,7 +257,7 @@ function addKickMsg(text) {
 function addAdminAlert(text) {
   const div = document.createElement('div');
   div.className = 'msg admin-alert';
-  div.innerHTML = `<i class="fas fa-bullhorn"></i> <strong>${t('chat.adminAlertPrefix')}</strong> ${text}`;
+  div.innerHTML = `<i class="fas fa-bullhorn"></i> <strong>${t('chat.adminAlertPrefix')}</strong> ${escapeHtml(text)}`;
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
@@ -270,7 +295,7 @@ const EMOJIS = ['😀','😂','😍','🥰','😎','😭','😅','🤔','😱','
 const emojiBtn = document.getElementById('emojiBtn');
 const emojiPicker = document.getElementById('emojiPicker');
 
-emojiPicker.innerHTML = EMOJIS.map(e => `<button onclick="insertEmoji('${e}')">${e}</button>`).join('');
+emojiPicker.innerHTML = EMOJIS.map(e => `<button type="button">${e}</button>`).join('');
 
 emojiBtn.onclick = (e) => {
   e.stopPropagation();
@@ -278,7 +303,11 @@ emojiBtn.onclick = (e) => {
 };
 
 document.addEventListener('click', () => { emojiPicker.style.display = 'none'; });
-emojiPicker.addEventListener('click', (e) => e.stopPropagation());
+emojiPicker.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const button = e.target.closest('button');
+  if (button) insertEmoji(button.textContent);
+});
 
 function insertEmoji(emoji) {
   const input = document.getElementById('text');
@@ -340,6 +369,12 @@ document.getElementById('settingNameColor').oninput = (e) => {
   showReloadNotice();
 };
 
+document.getElementById('resetColorBtn').onclick = () => {
+  document.getElementById('settingNameColor').value = '#00d2d3';
+  localStorage.setItem('osc_nameColor', '#00d2d3');
+  showReloadNotice();
+};
+
 document.getElementById('resetSettingsBtn').onclick = () => {
   localStorage.removeItem('osc_notif_disabled');
   localStorage.removeItem('osc_fontSize');
@@ -361,11 +396,16 @@ function showReloadNotice() {
 function renderChannels(channelList) {
   const container = document.getElementById('channelsList');
   container.innerHTML = channelList.map(c => `
-    <button class="nav-btn ${c.id === currentChannel ? 'active' : ''}" data-channel="${c.id}" onclick="switchChannel('${c.id}')">
-      <i class="fas fa-message"></i> <span>${c.name}</span>
+    <button class="nav-btn ${c.id === currentChannel ? 'active' : ''}" data-channel="${escapeHtml(c.id)}">
+      <i class="fas fa-message"></i> <span>${escapeHtml(c.name)}</span>
     </button>
   `).join('');
 }
+
+document.getElementById('channelsList').addEventListener('click', e => {
+  const button = e.target.closest('[data-channel]');
+  if (button) switchChannel(button.dataset.channel);
+});
 
 function switchChannel(channelId) {
   currentChannel = channelId;
@@ -405,8 +445,8 @@ async function loadLegalContent() {
     const content = legalData[currentLegalKey];
     const el = document.getElementById('legalContent');
     if (content) {
-      if (typeof marked !== 'undefined' && marked.parse) {
-        el.innerHTML = marked.parse(content);
+      if (window.marked && window.DOMPurify) {
+        el.innerHTML = DOMPurify.sanitize(marked.parse(content));
       } else {
         el.textContent = content;
       }

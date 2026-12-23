@@ -14,7 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
 <title>OpenChat</title>
 <link rel="stylesheet" href="style.css?v=4">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
 </head>
 <body>
   <div class="app-container">
@@ -127,7 +127,7 @@
                 <span data-i18n="settings.nameColor">Couleur du pseudo</span>
                 <div style="display:flex;gap:6px;align-items:center;">
                   <input type="color" id="settingNameColor" value="#00d2d3">
-                  <button onclick="document.getElementById('settingNameColor').value='#00d2d3';localStorage.setItem('osc_nameColor','#00d2d3');showReloadNotice();" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:transparent;color:var(--text-muted);cursor:pointer;font-size:0.75rem;">Reset</button>
+                  <button id="resetColorBtn" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:transparent;color:var(--text-muted);cursor:pointer;font-size:0.75rem;">Reset</button>
                 </div>
               </div>
             </div>
@@ -195,8 +195,9 @@
     </main>
   </div>
 
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<script src="/i18n.js?v=6"></script>
-<script src="script.js?v=6"></script>
+<script src="/vendor/marked.js"></script>
+<script src="/vendor/purify.js"></script>
+<script src="/i18n.js?v=8"></script>
+<script src="script.js?v=8"></script>
 </body>
 </html>

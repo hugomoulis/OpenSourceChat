@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
 <title>OpenChat - Admin</title>
 <link rel="stylesheet" href="/style.css?v=4">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
 </head>
 <body>
   <div class="app-container">
@@ -134,10 +134,10 @@
                 </div>
                 <div class="admin-card-body">
                   <div class="legal-edit-tabs">
-                    <button class="legal-tab active" onclick="showLegalTab('legalNotice')" data-i18n="legal.legalNotice">Mentions légales</button>
-                    <button class="legal-tab" onclick="showLegalTab('privacyPolicy')" data-i18n="legal.privacyPolicy">Politique de confidentialité</button>
-                    <button class="legal-tab" onclick="showLegalTab('terms')" data-i18n="legal.terms">CGU</button>
-                    <button class="legal-tab" onclick="showLegalTab('chatRules')" data-i18n="legal.chatRules">Règlement du chat</button>
+                    <button class="legal-tab active" data-legal="legalNotice" data-i18n="legal.legalNotice">Mentions légales</button>
+                    <button class="legal-tab" data-legal="privacyPolicy" data-i18n="legal.privacyPolicy">Politique de confidentialité</button>
+                    <button class="legal-tab" data-legal="terms" data-i18n="legal.terms">CGU</button>
+                    <button class="legal-tab" data-legal="chatRules" data-i18n="legal.chatRules">Règlement du chat</button>
                   </div>
                   <textarea id="legalEditor" rows="12" style="width:100%;margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,0.05);color:var(--text);font-size:0.85rem;resize:vertical;outline:none;"></textarea>
                   <button id="saveLegalBtn" class="btn-primary" style="margin-top:10px;"><i class="fas fa-save"></i> <span data-i18n="admin.saveLegal">Enregistrer</span></button>
@@ -152,7 +152,7 @@
     </main>
   </div>
 
-<script src="/i18n.js?v=7"></script>
-<script src="/admin.js?v=7"></script>
+<script src="/i18n.js?v=8"></script>
+<script src="/admin.js?v=8"></script>
 </body>
 </html>

@@ -7,9 +7,12 @@
 
 module.exports = {
 
+  // The admin password is asked in the console at every start.
   // ─── Server ────────────────────────────────────────────────
   PORT: parseInt(process.env.PORT) || 80,
-  ADMIN_PASSWORD: 'admin',         // Password for the /admin panel
+
+  TRUST_PROXY: false,              // true only behind your own reverse proxy (Nginx...)
+  ALLOWED_ORIGINS: [],             // Extra origins allowed to open the chat, e.g. 'https://chat.example.com'
 
   // ─── Messages ──────────────────────────────────────────────
   MAX_HISTORY: 50,                 // Messages kept in memory & history.json
@@ -26,6 +29,8 @@ module.exports = {
   // ─── Security ──────────────────────────────────────────────
   ADMIN_MAX_ATTEMPTS: 5,           // Failed login attempts before lockout
   ADMIN_BLOCK_DURATION_MS: 300000, // Lockout duration (ms). 300000 = 5 minutes
+
+  LOG_RETENTION_DAYS: 30,          // Logs, history and IP tracking older than this are deleted
 
   // ─── Display ───────────────────────────────────────────────
   SERVER_NAME: 'OpenSourceChat',   // Name displayed in the UI
