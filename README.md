@@ -1,6 +1,6 @@
-<div align="right">
+<div align="center">
 
-🇬🇧 **English** | <a href="README.fr.md">🇫🇷 Français</a>
+<a href="README.md">🇬🇧 English</a>　|　<a href="README.fr.md">🇫🇷 Français</a>
 
 </div>
 
@@ -8,17 +8,20 @@
 
 Lightweight, self-hosted, real-time chat. Requires Node.js 20+.
 
+---
+
 ## Quick Start
 
 ### Prerequisites
+
 - [Node.js](https://nodejs.org/) 20+
 
 ### Windows
-```
-Double-click START.bat
-```
+
+Double-click `START.bat`.
 
 ### Any OS
+
 ```bash
 git clone https://github.com/hugomoulis/OpenSourceChat.git
 cd OpenSourceChat
@@ -28,13 +31,17 @@ npm start
 
 The console asks for the admin password at every start and every `reload` (8 characters minimum). Then open `http://localhost`.
 
-Run the tests with `npm test`.
+Run the tests with:
+
+```bash
+npm test
+```
 
 ## Configuration
 
 ### 1. `config.js`: server settings
 
-Edit this file and type `reload` in the console.
+Edit this file, then type `reload` in the console.
 
 ```js
 module.exports = {
@@ -81,7 +88,8 @@ module.exports = {
 
 ### 2. Legal pages (admin panel)
 
-Go to `/admin` → "Legal" tab. Write your:
+Go to `/admin` → **Legal** tab. Write your:
+
 - **Legal Notice**: who operates the instance
 - **Privacy Policy**: what data is collected (hashed IPs, messages, etc.)
 - **Terms of Service**: usage rules
@@ -93,15 +101,15 @@ Supports **Markdown** formatting. Saved in `public/legal.json`.
 
 ### 3. Channels (admin panel)
 
-Go to `/admin` → "Channels" tab. Create/delete chat channels. The "General" channel cannot be deleted.
+Go to `/admin` → **Channels** tab. Create or delete chat channels. The **General** channel cannot be deleted.
 
 ## Security
 
 | Feature | Description |
 |---------|-------------|
 | Admin password | Asked in the console at each start, never written to disk |
-| Admin token auth | All `/api/admin/*` routes except login require a token, valid 1 hour |
-| Anti-bruteforce | 5 failed logins, then 5 min lockout |
+| Admin token auth | All `/api/admin/*` routes except login require a token, valid for 1 hour |
+| Anti-bruteforce | 5 failed logins, then a 5-minute lockout |
 | Anti-flood | Per-IP connection limits, per-connection frame limit, auto-ban |
 | Input validation | Username pattern, color format, 2 KB message frames |
 | Headers | Content Security Policy, HSTS (effective over HTTPS), X-Frame-Options |
@@ -116,8 +124,8 @@ Password-protected. Features:
 
 | Section | Actions |
 |---------|---------|
-| **Users** | Online/Offline list with all known pseudos, kick, ban, warn |
-| **Messages** | All messages from all channels, #channel badge, online status, moderation |
+| **Users** | Online/Offline list with all known usernames, kick, ban, warn |
+| **Messages** | All messages from all channels, channel badge, online status, moderation |
 | **Bans** | Username + reason + date, one-click unban |
 | **Actions** | Lock/unlock chat, clear chat, clear logs |
 | **Channels** | Create/delete channels |
@@ -160,7 +168,7 @@ server {
 
 | Command | Description |
 |---------|-------------|
-| `reload` | Restart server (reloads config.js) |
+| `reload` | Restart server (reloads `config.js`) |
 | `reset` | Delete all data (messages, logs, bans, tracking) |
 | `stop` | Stop the server |
 | `clear` | Clear the console |
@@ -168,19 +176,19 @@ server {
 
 ## API Documentation
 
-Full reference at `/admin/docs`, with FR/EN language switcher.
+Full reference at `/admin/docs`, with a FR/EN language switcher.
 
 ## User Features
 
-- Choose username (required, saved in browser)
+- Choose a username (required, saved in the browser)
 - Multi-channel chat with real-time messages
-- Settings: font size, username color (visible by everyone), disable notifications
-- Browser notifications when tab is inactive
-- Legal pages accessible from sidebar
+- Settings: font size, username color (visible to everyone), disable notifications
+- Browser notifications when the tab is inactive
+- Legal pages accessible from the sidebar
 
 ## Project Structure
 
-```
+```text
 OpenSourceChat/
 ├── START.bat             # Windows launcher
 ├── config.js             # EDIT THIS: all settings
@@ -204,6 +212,7 @@ OpenSourceChat/
 ```
 
 Auto-generated at runtime (gitignored):
+
 `logs.txt`, `connections.txt`, `history.json`, `bans.json`, `ip_tracking.json`, `channels.json`, `.secret`
 
 ## Privacy
