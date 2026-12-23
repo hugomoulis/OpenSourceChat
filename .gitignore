@@ -5,11 +5,11 @@ connections.txt
 history.json
 bans.json
 ip_tracking.json
+channels.json
 
 Thumbs.db
 .DS_Store
 
 .vscode/
 .idea/
-channels.json
 .secret
