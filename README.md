@@ -1,3 +1,9 @@
+<div align="right">
+
+🇬🇧 **English** | <a href="README.fr.md">🇫🇷 Français</a>
+
+</div>
+
 # OpenSourceChat
 
 Lightweight, self-hosted, real-time chat. Requires Node.js 20+.
@@ -130,6 +136,7 @@ Without an interactive console, the password is read from the `ADMIN_PASSWORD` e
 ### HTTPS (Nginx)
 
 Set `TRUST_PROXY: true` in `config.js`, and keep the Node port closed to the outside.
+
 ```nginx
 server {
     listen 443 ssl;
