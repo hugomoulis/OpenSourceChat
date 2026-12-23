@@ -1,17 +1,13 @@
-# Dependencies
 node_modules/
 
-# Data files (generated at runtime)
 logs.txt
 connections.txt
 history.json
 bans.json
 ip_tracking.json
 
-# OS
 Thumbs.db
 .DS_Store
 
-# IDE
 .vscode/
 .idea/

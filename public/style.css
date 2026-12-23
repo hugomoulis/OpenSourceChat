@@ -34,7 +34,6 @@ body {
   height: 100dvh;
 }
 
-/* Sidebar */
 .sidebar {
   width: 260px;
   background: var(--bg-sidebar);
@@ -119,7 +118,6 @@ body {
   border-left: 3px solid var(--primary);
 }
 
-/* Main content */
 .main-content {
   flex: 1;
   display: flex;
@@ -138,7 +136,6 @@ body {
   display: flex;
 }
 
-/* Chat Header */
 .chat-header {
   padding: 15px 20px;
   background: rgba(0, 0, 0, 0.2);
@@ -176,7 +173,6 @@ body {
   color: var(--danger);
 }
 
-/* Messages */
 .chat-messages {
   flex: 1;
   overflow-y: auto;
@@ -270,7 +266,6 @@ body {
   text-align: right;
 }
 
-/* Chat Input */
 .chat-input {
   padding: 15px 20px;
   background: rgba(0, 0, 0, 0.2);
@@ -321,7 +316,6 @@ body {
   transform: scale(0.95);
 }
 
-/* Username Modal */
 .username-modal {
   position: fixed;
   top: 0;
@@ -403,7 +397,6 @@ body {
   min-height: 20px;
 }
 
-/* Admin Panel */
 .admin-login {
   flex: 1;
   display: flex;
@@ -478,7 +471,6 @@ body {
   min-height: 20px;
 }
 
-/* Admin Panel Content */
 .admin-panel {
   flex: 1;
   overflow-y: auto;
@@ -534,7 +526,6 @@ body {
   color: var(--text);
 }
 
-/* Clients list */
 .clients-list {
   display: flex;
   flex-direction: column;
@@ -602,7 +593,6 @@ body {
   background: rgba(255, 107, 107, 0.3);
 }
 
-/* Bans */
 .ban-input-row {
   display: flex;
   gap: 8px;
@@ -703,7 +693,6 @@ body {
   padding: 15px;
 }
 
-/* Responsive */
 @media (max-width: 768px) {
   .sidebar {
     position: fixed;
@@ -724,7 +713,6 @@ body {
     display: block;
   }
 
-  /* Overlay when sidebar open */
   .sidebar.open::after {
     content: '';
     position: fixed;
@@ -736,18 +724,15 @@ body {
     z-index: -1;
   }
 
-  /* Main content full width */
   .main-content {
     width: 100%;
     min-width: 0;
   }
 
-  /* Chat messages */
   .msg {
     max-width: 90%;
   }
 
-  /* Chat input — fixed at bottom, above keyboard */
   .chat-input {
     padding: 8px 10px;
     position: sticky;
@@ -757,7 +742,7 @@ body {
   }
 
   .message-input-wrapper input {
-    font-size: 16px; /* Prevents iOS zoom */
+    font-size: 16px;
     padding: 12px 14px;
   }
 
@@ -765,7 +750,6 @@ body {
     padding: 12px 14px;
   }
 
-  /* Username modal centered */
   .username-modal {
     padding: 15px;
     align-items: flex-start;
@@ -782,7 +766,6 @@ body {
     font-size: 16px;
   }
 
-  /* Admin login */
   .admin-login {
     padding: 15px;
     align-items: flex-start;
@@ -798,7 +781,6 @@ body {
     font-size: 16px;
   }
 
-  /* Admin panel */
   .admin-panel {
     padding: 10px;
   }
@@ -807,7 +789,6 @@ body {
     padding: 12px;
   }
 
-  /* Client items stack */
   .client-item {
     flex-direction: column;
     align-items: flex-start;
@@ -819,7 +800,6 @@ body {
     justify-content: flex-end;
   }
 
-  /* Message admin items */
   .message-admin-item {
     flex-direction: column;
     align-items: flex-start;
@@ -831,7 +811,6 @@ body {
     justify-content: flex-end;
   }
 
-  /* Ban items */
   .ban-input-row {
     flex-direction: column;
   }
@@ -846,12 +825,10 @@ body {
     align-self: flex-end;
   }
 
-  /* Actions grid */
   .admin-actions-grid {
     flex-direction: column;
   }
 
-  /* Settings */
   .settings-input-row {
     flex-direction: column;
   }
@@ -860,7 +837,6 @@ body {
     padding: 10px;
   }
 
-  /* Credits */
   .credits-box {
     padding: 20px;
   }
@@ -869,7 +845,6 @@ body {
     padding: 10px;
   }
 
-  /* Header */
   .chat-header {
     padding: 12px 15px;
   }
@@ -878,14 +853,12 @@ body {
     font-size: 0.95rem;
   }
 
-  /* Tab content scrollable */
   .tab-content {
     overflow-y: auto;
   }
 }
 
 
-/* Sidebar Footer */
 .sidebar-footer {
   margin-top: auto;
   padding: 15px 20px;
@@ -904,7 +877,6 @@ body {
   color: var(--accent);
 }
 
-/* Settings Panel */
 .settings-panel {
   flex: 1;
   overflow-y: auto;
@@ -990,7 +962,6 @@ body {
   min-height: 20px;
 }
 
-/* Credits Panel */
 .credits-panel {
   flex: 1;
   display: flex;
@@ -1068,7 +1039,6 @@ body {
 }
 
 
-/* Admin sections navigation */
 .admin-section {
   display: block;
 }
@@ -1114,7 +1084,6 @@ body {
   border: 1px solid rgba(81, 207, 102, 0.3);
 }
 
-/* Messages admin list */
 .messages-admin-list {
   display: flex;
   flex-direction: column;
@@ -1175,7 +1144,6 @@ body {
 }
 
 
-/* Admin alert message */
 .msg.admin-alert {
   align-self: center;
   background: rgba(108, 92, 231, 0.15);
@@ -1187,7 +1155,6 @@ body {
   padding: 15px 20px;
 }
 
-/* Message admin actions */
 .message-admin-actions {
   display: flex;
   gap: 4px;
@@ -1231,7 +1198,6 @@ body {
 }
 
 
-/* Copyable IP */
 .copyable {
   cursor: pointer;
   transition: color 0.2s;
@@ -1246,7 +1212,6 @@ body {
   color: var(--success);
 }
 
-/* Client fingerprint */
 .client-fp {
   font-size: 0.65rem;
   color: var(--primary);
@@ -1255,7 +1220,6 @@ body {
 }
 
 
-/* Ban type badges */
 .ban-info {
   display: flex;
   flex-direction: column;
@@ -1299,7 +1263,6 @@ body {
 }
 
 
-/* Online/Offline badges */
 .online-badge {
   color: var(--success);
   font-size: 0.7rem;
@@ -1312,14 +1275,12 @@ body {
   margin-right: 4px;
 }
 
-/* Disabled button */
 .btn-msg-action.disabled {
   opacity: 0.3;
   cursor: not-allowed;
   pointer-events: none;
 }
 
-/* Tracking notes */
 .tracking-note {
   font-size: 0.75rem;
   color: var(--warning);
@@ -1331,7 +1292,6 @@ body {
 }
 
 
-/* Legal edit tabs */
 .legal-edit-tabs {
   display: flex;
   gap: 6px;
@@ -1356,7 +1316,6 @@ body {
 }
 
 
-/* Markdown rendered content */
 #legalContent h1, #legalContent h2, #legalContent h3 { color: var(--accent); margin: 15px 0 8px; }
 #legalContent h1 { font-size: 1.3rem; }
 #legalContent h2 { font-size: 1.1rem; }
@@ -1370,14 +1329,12 @@ body {
 #legalContent blockquote { border-left: 3px solid var(--primary); padding-left: 12px; color: var(--text-muted); margin: 10px 0; }
 
 
-/* Sidebar separator */
 .sidebar-separator {
   height: 1px;
   background: var(--border);
   margin: 8px 10px;
 }
 
-/* Channel badge in admin messages */
 .msg-channel-badge {
   font-size: 0.65rem;
   padding: 2px 6px;
@@ -1388,7 +1345,6 @@ body {
 }
 
 
-/* Settings toggles and options */
 .settings-toggle {
   display: flex;
   align-items: center;
@@ -1440,7 +1396,6 @@ body {
   padding: 2px;
 }
 
-/* Compact mode */
 .compact .msg {
   padding: 6px 10px;
   margin-bottom: 2px;
@@ -1450,7 +1405,6 @@ body {
   gap: 3px;
 }
 
-/* Font sizes */
 .font-small .msg .msg-text { font-size: 0.8rem; }
 .font-large .msg .msg-text { font-size: 1.05rem; }
 

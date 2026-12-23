@@ -98,7 +98,6 @@ body {
     <a href="/" class="error-btn"><i class="fas fa-home"></i> Retour au chat</a>
   </div>
 <script>
-// Particles
 const container = document.getElementById('particles');
 for (let i = 0; i < 30; i++) {
   const p = document.createElement('div');
@@ -110,7 +109,6 @@ for (let i = 0; i < 30; i++) {
   container.appendChild(p);
 }
 
-// Detect error type from URL or set by server
 const params = new URLSearchParams(window.location.search);
 const code = params.get('code') || '404';
 const errorCode = document.getElementById('errorCode');
@@ -128,7 +126,6 @@ if (code === '500') {
   document.title = 'Erreur 404';
 }
 
-// Load server name
 fetch('/api/config').then(r => r.json()).then(c => {
   document.title = c.serverName + ' - Erreur ' + code;
 }).catch(() => {});

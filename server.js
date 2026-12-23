@@ -702,7 +702,7 @@ app.use((err, req, res, _next) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ server, maxPayload: 4096 });
 
 function appendLog(line) { fs.appendFile(LOG_FILE, line + '\n', () => {}); }
 function appendConnection(line) { fs.appendFile(CONNECTION_FILE, line + '\n', () => {}); }
@@ -750,6 +750,8 @@ wss.on('connection', (ws, req) => {
   let id = null;
 
   ws.send(JSON.stringify({ type: 'clientCount', count: getChatUserCount() }));
+
+  ws.on('error', () => ws.terminate());
 
   ws.on('message', raw => {
     try {

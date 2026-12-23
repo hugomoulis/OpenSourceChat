@@ -18,7 +18,6 @@
 </head>
 <body>
   <div class="app-container">
-    <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <h1><i class="fas fa-comments"></i> <span class="server-name">OpenChat</span></h1>
@@ -45,9 +44,7 @@
       </div>
     </aside>
 
-    <!-- Main content -->
     <main class="main-content">
-      <!-- Username Modal -->
       <div class="username-modal" id="usernameModal">
         <div class="username-modal-box">
           <i class="fas fa-user-pen modal-icon"></i>
@@ -59,7 +56,6 @@
         </div>
       </div>
 
-      <!-- Chat Tab -->
       <section class="tab-content" id="tab-chat" style="display:none;">
         <div class="chat-header">
           <button class="menu-toggle" id="menuToggle"><i class="fas fa-bars"></i></button>
@@ -81,14 +77,12 @@
         </div>
       </section>
 
-      <!-- Settings Tab -->
       <section class="tab-content" id="tab-settings" style="display:none;">
         <div class="chat-header">
           <button class="menu-toggle" id="menuToggle2"><i class="fas fa-bars"></i></button>
           <h2><i class="fas fa-gear"></i> <span data-i18n="settings.title">Paramètres</span></h2>
         </div>
         <div class="settings-panel">
-          <!-- Username -->
           <div class="settings-card">
             <div class="settings-card-header">
               <h3><i class="fas fa-user-pen"></i> <span data-i18n="settings.changeNameTitle">Changer de pseudo</span></h3>
@@ -103,7 +97,6 @@
             </div>
           </div>
 
-          <!-- Notifications -->
           <div class="settings-card">
             <div class="settings-card-header">
               <h3><i class="fas fa-bell"></i> <span data-i18n="settings.notifications">Notifications</span></h3>
@@ -117,7 +110,6 @@
             </div>
           </div>
 
-          <!-- Appearance -->
           <div class="settings-card">
             <div class="settings-card-header">
               <h3><i class="fas fa-palette"></i> <span data-i18n="settings.appearance">Apparence</span></h3>
@@ -141,7 +133,6 @@
             </div>
           </div>
 
-          <!-- Reset all -->
           <div style="text-align:center;margin-top:15px;">
             <button id="resetSettingsBtn" style="padding:8px 16px;border:1px solid var(--danger);border-radius:6px;background:transparent;color:var(--danger);cursor:pointer;font-size:0.8rem;transition:all 0.2s;">
               <i class="fas fa-rotate-left"></i> <span data-i18n="settings.resetAll">Remettre par défaut</span>
@@ -150,7 +141,6 @@
         </div>
       </section>
 
-      <!-- Credits Tab -->
       <section class="tab-content" id="tab-credits" style="display:none;">
         <div class="chat-header">
           <button class="menu-toggle" id="menuToggle3"><i class="fas fa-bars"></i></button>
@@ -181,7 +171,6 @@
         </div>
       </section>
 
-      <!-- Legal Tab -->
       <section class="tab-content" id="tab-legal" style="display:none;">
         <div class="chat-header">
           <button class="menu-toggle" id="menuToggle4"><i class="fas fa-bars"></i></button>

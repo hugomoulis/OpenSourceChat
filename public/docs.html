@@ -318,7 +318,6 @@ function renderWsMsg(m) {
   </div>`;
 }
 
-// Init
 fetch('/api/config').then(r => r.json()).then(c => {
   serverName = c.serverName;
   document.title = serverName + ' — API Docs';
